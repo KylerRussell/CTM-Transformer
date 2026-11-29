@@ -302,7 +302,11 @@ Web-text loss is dominated by tokens that need no extra computation, so this pla
 **Adaptive compute and calibration.** These are simulated from full passes. Every tick is run for every position, and an exit tick sets only which tick's readout a token uses. Later tokens still attend to every position's later-tick keys, so the savings are hypothetical.
 - **Convergence exit** stops a token once its prediction changes little between ticks. It reaches the 16-tick loss at a mean of about 3.8 ticks, equally for Dans and every CTM variant.
 - **The CTM's certainty threshold** needs about 27 ticks to reach the same loss. On language modelling, certainty is not a usable stopping signal, for the CTM Transformer or for Dans.
-- **Calibration:** token-level expected calibration error (Guo et al., 2017) is 0.004–0.007 at 16 ticks for every model, including T8. It does not distinguish the models. **[Pending: selective-prediction AUROC.]**
+- **Calibration:** token-level expected calibration error (Guo et al., 2017) is 0.004–0.007 at 16 ticks for every model, including T8. It does not distinguish the models.
+- **Selective prediction** (`scripts/lm_selective.py`; rules fixed before scoring): how well a token's confidence separates right from wrong top-1 predictions, measured as AUROC (five seeds; T8x three).
+  - Max-probability AUROC is 0.8179 for Dans, 0.8179 for CTsq and 0.8176 for CTsqS. By the pre-registered rules, neither CTM arm differs from Dans (Holm p ≥ 0.2), and neither comes near the 0.005 margin.
+  - The CTM's certainty (1 − normalized entropy) is a worse confidence signal than the maximum probability for every model: 0.798 against 0.818.
+  - AUROC tracks model quality instead: T8 0.8162, T20 0.8182, T8x 0.8244 (T8 and T8x differ from Dans, two-sided p < 0.001).
 
 **Per-token tick budgets** (real budgets, which freeze a position's state after its last tick). We gave harder tokens more ticks, with difficulty measured label-free as the entropy of a 2-tick prediction. Doubling or quadrupling every token's budget changes the loss by less than 0.001 in both models. A first design leaked labels through the budget (Appendix A).
 
@@ -444,7 +448,7 @@ The CTM mechanisms do not help here.
 
 ## 6. Discussion
 
-**What transfers.** The CTM's mechanisms can be merged into a Transformer exactly and cheaply, and the model relies on them. As merged, at 50M parameters and 400M tokens, they cost a tuned RDT 0.006–0.009 nats on language modelling, an amount inside our equivalence margin. They also leave unchanged the CTM properties we tested: certainty-based adaptive compute, calibration, and tick-scaling generalization.
+**What transfers.** The CTM's mechanisms can be merged into a Transformer exactly and cheaply, and the model relies on them. As merged, at 50M parameters and 400M tokens, they cost a tuned RDT 0.006–0.009 nats on language modelling, an amount inside our equivalence margin. They also leave unchanged the CTM properties we tested: certainty-based adaptive compute, calibration, selective prediction, and tick-scaling generalization.
 
 **Recurrence and compute.** At this scale the RDT's advantage over the Transformer is in parameters, not compute. Spent on more tokens, Dans's training compute makes the same 8-layer Transformer 0.41 nats better. Spent on depth, its 4-tick compute buys a 20-layer Transformer that beats Dans at 4 ticks and that Dans does not overtake at any tick count we tried, with 2.5 times the parameters. The usual argument for recurrence is test-time scaling at fixed parameters (Geiping et al., 2025). On web text at our scale that does not pay beyond 8 ticks, so neither argument favours recurrence here.
 
@@ -502,6 +506,7 @@ A Transformer can take on the Continuous Thought Machine's mechanisms in its own
 | LM | Dans at 4 ticks against T20 (reported) | T20 0.0135 better |
 | LM | CTM loss (four forms) | Collapse, or stable at +0.27 nats |
 | LM | Adaptive compute, calibration | No advantage over Dans |
+| LM | Selective prediction (AUROC; max probability, CTM certainty) | No difference from Dans; certainty worse than max probability for every model |
 | LM | Per-token budgets (label-free) | Ticks do not pay |
 | LM | Tick contribution (FiLM, MTP, deeper ticks) | All fail; plateau unchanged |
 | Algorithmic | CMM-style tasks from scratch | No CTM win; recurrence beats Transformers on copy and sort OOD |

@@ -53,6 +53,12 @@ others unnecessary run first.
   (update 1,000: CTsqS 0.015 vs Dans 0.009, p = 0.004) but is small and does not predict which runs bind (AUROC 0.32).
   `recall_probes/PROBES.md`.
 
+- **Selective prediction (concern 8, 2026-11-29):** max-probability AUROC Dans 0.8179, CTsq 0.8179, CTsqS 0.8176; no
+  difference by the rules (Holm p >= 0.2). CTM certainty is worse than max probability for every model (0.798 vs 0.818).
+  AUROC tracks quality (T8 0.816, T8x 0.824). `lm_selective/SELECTIVE.md`.
+- **Appendix C (concern 10, 2026-11-29):** 43 tests; 39 rules committed before the first run, 4 committed 1-5 minutes
+  after launch but before any result; reused runs disclosed. `scripts/appendix_c.py`.
+
 ## Running
 
 | Concern | Test | Status |
@@ -63,6 +69,4 @@ others unnecessary run first.
 
 - Concern 2b: a warm-started (non-zero-init) variant, to test the basin bias.
 - Concern 7: a second model size.
-- Concern 8: selective-prediction AUROC for calibration.
 - Concern 9: a harder recall-in-text variant (more pairs, interference).
-- Concern 10: Appendix C, the commit that fixed each test's rules.
