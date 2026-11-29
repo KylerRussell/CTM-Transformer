@@ -1,6 +1,6 @@
 # Thinking Inside the Transformer: A Controlled Study of Continuous Thought Machine Mechanisms in Language Models
 
-*Revision draft, 2026-11-27, after external review (`research/REVIEW_RESPONSE.md`). Figures: `scripts/paper_figures.py` (`research/figures/`). Every number is from a committed result; each test's rules were fixed in its script before its runs (Appendix C). Items marked **[Pending]** await runs in progress.*
+*Revision draft, 2026-11-27, after external review (`research/REVIEW_RESPONSE.md`). Figures: `scripts/paper_figures.py` (`research/figures/`). Every number is from a committed result; each test's rules were fixed in its script before its results existed (Appendix C). Items marked **[Pending]** await runs in progress.*
 
 ---
 
@@ -199,7 +199,7 @@ It has the same parameter count.
 - **Time to bind:** log-rank tests, censored at the budget.
 - **Uncertainty:** we report 95% intervals.
 
-**Pre-registration.** Every test's decision rule, thresholds and seeds were written into its script's docstring and committed before its runs. Appendix C gives the commit of each. Wins were confirmed on fresh seeds before being reported. Where a rule was later found to be flawed, we say so (Appendix A) and do not reinterpret the outcome.
+**Pre-registration.** Every test's decision rule, thresholds and seeds were written into its script's docstring and committed before any of its results existed. Appendix C gives the commit of each and its first run: four rules were committed 1–5 minutes after launch, and some tests reuse earlier runs. Wins were confirmed on fresh seeds before being reported. Where a rule was later found to be flawed, we say so (Appendix A) and do not reinterpret the outcome.
 
 ---
 
@@ -519,7 +519,69 @@ A Transformer can take on the Continuous Thought Machine's mechanisms in its own
 
 ## Appendix C. Pre-registration commits
 
-**[Pending: the commit hash that fixed each test's rules, with its date, against the dates of its first runs.]**
+Each test's rules were written into its script's docstring. The table gives the commit that added them and the start of the test's first run, both in UTC.
+- **Commit times** are from git.
+- **Run starts:** a training run's start is its recorded creation time; a controlled-task run's is its result file's modification time minus its recorded duration. For the two evaluation-only tests, which score existing checkpoints, it is the time the first result was written.
+- **The check:** `scripts/appendix_c.py` recomputes the table.
+
+| Family | Test | Script | Rules commit | Rules committed | First run | Rules first |
+|---|---|---|---|---|---|---|
+| LM | CTfull against Dans | `ctm_transformer_study` | 7ac8c81 | 2026-10-14 04:51 | 2026-10-14 05:06 | yes |
+| LM | Ablations CTsq, CTnlm, CTso | `ctm_transformer_study` | 1e23a79 | 2026-10-15 13:58 | 2026-10-15 13:53 | **no** (see below) |
+| LM | Dans and the Transformers (recipe study) | `rdt_recipe` | e4ee3d1 | 2026-10-08 17:58 | 2026-10-08 19:29 | yes |
+| LM | CTsqS; CTM loss (CTsqL) | `ctm_transformer_study` | 20ff8ad | 2026-10-18 03:54 | 2026-10-19 06:16 | yes |
+| LM | CTM loss fixes (pilots, CTsqLD) | `ctm_transformer_study` | 97fa41c | 2026-10-21 08:30 | 2026-10-21 08:25 | **no** (see below) |
+| LM | Homeostasis (CTsqH) | `ctm_transformer_study` | 99615ef | 2026-10-27 01:31 | 2026-10-27 05:26 | yes |
+| LM | Learning-rate grid | `lm_revision` | a69600e | 2026-11-20 09:30 | 2026-11-20 18:00 | yes |
+| LM | Five seeds, TOST; T8x; T20 | `lm_revision` | a69600e | 2026-11-20 09:30 | 2026-11-22 17:23 | yes |
+| LM | Adaptive compute, calibration (ECE) | `exit_calibration` | 8f6046c | 2026-10-31 01:48 | 2026-10-31 01:50 | yes |
+| LM | Per-token budgets (label-ranked) | `per_token_pilot` | 8a6dd5b | 2026-11-02 11:20 | 2026-11-02 11:20 | yes |
+| LM | Per-token budgets (label-free) | `per_token_pilot` | 61fd643 | 2026-11-03 15:31 | 2026-11-03 15:31 | yes |
+| LM | Tick contribution (FiLM, MTP, deeper ticks) | `tick_contribution` | f0cdb04 | 2026-11-04 19:06 | 2026-11-04 22:26 | yes |
+| LM | Selective prediction (AUROC) | `lm_selective` | c3fc890 | 2026-11-29 07:53 | 2026-11-29 07:55 | yes |
+| Algorithmic | CMM-style task grid | `cmm_tasks` | bd02c7d | 2026-10-25 02:40 | 2026-10-25 02:39 | **no** (see below) |
+| Algorithmic | Parity: base cells | `parity_ticks` | e8a93e3 | 2026-10-25 19:18 | 2026-10-25 19:16 | **no** (see below) |
+| Algorithmic | Parity: mean-32 ticks | `parity_ticks` | 53d6471 | 2026-10-26 09:28 | 2026-10-26 09:28 | yes |
+| Algorithmic | Parity: length curriculum | `parity_ticks` | f3018f3 | 2026-10-26 19:29 | 2026-10-26 19:30 | yes |
+| Algorithmic | Parity: Leon mechanisms | `parity_ticks` | 0a115bf | 2026-10-27 01:28 | 2026-10-27 01:29 | yes |
+| Algorithmic | Parity: progressive, monotone, length-scaled, width 256 | `parity_ticks` | 21c2b93 | 2026-10-31 01:58 | 2026-10-31 01:58 | yes |
+| Algorithmic | Parity: width 256, lower lr | `parity_ticks` | c902230 | 2026-10-31 14:05 | 2026-10-31 15:26 | yes |
+| Algorithmic | Parity: length-scaled ticks + curriculum | `parity_ticks` | b7a461a | 2026-11-01 03:56 | 2026-11-01 03:56 | yes |
+| Algorithmic | Parity: neuron-level activation | `parity_ticks` | 3e6b324 | 2026-11-04 08:19 | 2026-11-04 17:00 | yes |
+| Algorithmic | Parity: larger neuron-level models | `parity_ticks` | 249d32b | 2026-11-08 15:02 | 2026-11-08 15:02 | yes |
+| Algorithmic | Parity inside text | `parity_in_text` | 291a65a | 2026-11-01 04:05 | 2026-11-01 04:07 | yes |
+| Algorithmic | Reasoning in text | `reasoning_in_text` | f0cdb04 | 2026-11-04 19:06 | 2026-11-05 09:29 | yes |
+| Algorithmic | Reasoning in text, addition reliability | `addition_reliability` | 77f02fb | 2026-11-06 17:17 | 2026-11-06 17:17 | yes |
+| Algorithmic | Reasoning mix | `reasoning_mix` | 137e147 | 2026-11-06 17:32 | 2026-11-07 15:58 | yes |
+| Recall | Phase 1, recipe screen | `recall_memory` | 132576a | 2026-11-10 19:04 | 2026-11-10 19:04 | yes |
+| Recall | Phase 2, comparison | `recall_memory` | 132576a | 2026-11-10 19:04 | 2026-11-10 20:40 | yes |
+| Recall | Phase 3, confirmation (seeds 5-14) | `recall_memory` | 64e500f | 2026-11-11 12:40 | 2026-11-11 12:40 | yes |
+| Recall | Phase 4, learning-rate check | `recall_memory` | 8332dc8 | 2026-11-15 07:18 | 2026-11-15 07:18 | yes |
+| Recall | Phase 5, replication (seeds 15-24) | `recall_memory` | 6a8b61a | 2026-11-16 06:39 | 2026-11-16 06:40 | yes |
+| Recall | Phase 6, width 256 | `recall_memory` | 7c95a32 | 2026-11-18 04:38 | 2026-11-18 04:38 | yes |
+| Recall | Phase 7, controls | `recall_memory` | 716a1cb | 2026-11-20 09:22 | 2026-11-20 09:23 | yes |
+| Recall | Recall in text | `recall_in_text` | b41f8fb | 2026-11-16 17:07 | 2026-11-16 17:07 | yes |
+| Recall | Recall emergence | `recall_speed` | 47372da | 2026-11-17 05:18 | 2026-11-17 05:19 | yes |
+| Recall | Two-hop, screen | `twohop_memory` | a6156af | 2026-11-18 20:22 | 2026-11-18 20:22 | yes |
+| Recall | Two-hop, recurrent screen | `twohop_memory` | 449860b | 2026-11-18 21:56 | 2026-11-18 21:56 | yes |
+| Recall | Reference CTM (R1-R3) | `reference_ctm` | 6e3430e | 2026-11-23 03:34 | 2026-11-23 03:34 | yes |
+| Recall | Probes | `recall_probes` | cec4034 | 2026-11-27 12:47 | 2026-11-27 12:48 | yes |
+| Lifelong | Pilot (no replay) | `lifelong` | 74c15bb | 2026-11-17 21:27 | 2026-11-17 21:27 | yes |
+| Lifelong | Main stream | `lifelong` | 8acf900 | 2026-11-17 22:29 | 2026-11-17 22:30 | yes |
+| Lifelong | Replay (pilot and main) | `lifelong` | 5941904 | 2026-11-18 21:54 | 2026-11-18 21:54 | yes |
+
+**Four tests whose rules were committed after their first run started**, all by 1–5 minutes, and all before any result existed:
+- **LM ablations** (CTsq, CTnlm, CTso): rules 13:58, launch 13:53 (2026-10-15); first result 15 hours later.
+- **CTM loss fixes** (pilots): rules 08:30, launch 08:25 (2026-10-21); the pilots were then about 4 of 200 steps in, and the rule judges steps 191–200. The second pilots and CTsqLD were launched under this rule, which was already committed.
+- **CMM-style task grid:** rules 02:40, launch 02:39 (2026-10-25); first result 02:49.
+- **Parity, base cells:** rules 19:18, launch 19:16 (2026-10-25); first result 20:51.
+
+**Runs reused under later rules.** Some tests reuse earlier runs whose results were known when their rules were written:
+- **The language-model revision** (`lm_revision`, rules 2026-11-20) reuses 16 runs from 2026-10-09 to 2026-10-19: the earlier learning-rate grid (1e-3, 2e-3, 4e-3 for Dans and CTsq; 2e-3 and 4e-3 for T8; 1e-3, 2e-3 and 4e-3 for T20) and seeds 1234 and 2 of Dans, CTsq, CTsqS and T8 at 2e-3.
+  - Its default, keeping 2e-3 unless another rate is lower by at least 0.005, was set knowing that 2e-3 was best in the earlier grid.
+  - The new grid points (1.4e-3, 2.8e-3), seeds 3–5, T20's seeds 2–5 and T8x are fresh.
+- **The recall controls** (phase 7) are compared with the CTsqS, Dans and T8 runs of phases 3 and 5 on the same seeds, whose outcomes were known; the control cells themselves are fresh.
+- **The probes** retrain those seeds and reproduce every outcome.
 
 ## References
 
