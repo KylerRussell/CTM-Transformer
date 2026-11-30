@@ -54,6 +54,10 @@ Added 2026-10-21, after CTsqL (``ctm_loss``) collapsed on both seeds:
   pairs (second order, the CTM's synchronization). Everything else is unchanged: the same decay, alpha / beta normalization,
   zero-initialized query projections and parameter count. It is the parameter-matched control for synchronization in the
   query (reviewer, concern 1).
+* ``warm_start`` (2026-11-30, constructor option, default off): the additions are initialized as ordinary parameters
+  instead of at zero: the synchronization query and output projections and the sink keys normal(0, init_std), the
+  sink gates 0.5 and the neuron-level models' scale 1. The untrained model is then not Dans. It tests whether zero
+  initialization keeps optimization in Dans's basin (reviewer, concern 2b; scripts/lm_warm.py).
 * Per-position tick budgets (2026-11-01, ``forward(..., tick_budgets=B)``, as in ``rdt_recipe``): after its last tick a
   position's state, neuron-model history and synchronization sums (with a per-position beta) are frozen.
 * ``record_stats`` (attribute, off by default): each forward stores detached diagnostics in ``self.stats``:
@@ -147,7 +151,7 @@ class TickSynchronization(nn.Module):
 class CTMTransformer(RecipeRDT):
     def __init__(self, config, neuron_models=False, sync_query=False, sync_output=False, attention_sink=False, nlm_activation=False, ctm_loss=False,
                  final_tick_loss=False, detached_readouts=False, homeostasis=False, structural_plasticity=False, pairs=None, seed=0,
-                 nlm_history=NLM_HISTORY, nlm_hidden=NLM_HIDDEN, query_order=2, **recipe):
+                 nlm_history=NLM_HISTORY, nlm_hidden=NLM_HIDDEN, query_order=2, warm_start=False, **recipe):
         super().__init__(config, **recipe)
         if self.recipe['norm'] != 'prenorm' or not self.recipe['state_norm']:
             raise ValueError('The CTM Transformer builds on a pre-norm recipe with a state norm (Dans)')
@@ -194,6 +198,20 @@ class CTMTransformer(RecipeRDT):
             self.sync_out = TickSynchronization(d, pairs, generator)
             self.sync_projection = nn.Linear(pairs, d, bias=False)
             nn.init.zeros_(self.sync_projection.weight)
+        if warm_start:
+            # Each zero-initialized addition gets the ordinary initialization of its kind instead, from its own generator
+            # so that every other parameter is initialized exactly as without it.
+            g, std = torch.Generator().manual_seed(seed + 7919), config.init_std
+            with torch.no_grad():
+                for name in ('sync_queries', 'sync_projection'):
+                    for module in (getattr(self, name, None) or ()) if name == 'sync_queries' else [getattr(self, name, None)]:
+                        if module is not None:
+                            module.weight.normal_(0.0, std, generator=g)
+                if attention_sink:
+                    self.sink_keys.normal_(0.0, std, generator=g)
+                    self.sink_gate.fill_(0.5)
+                if neuron_models:
+                    self.nlm_scale.fill_(1.0)
 
     # One thinking layer: the pre-norm block with the query and feed-forward adaptations.
     def _thinking_layer(self, index, x, alpha_action, beta_action, *history):
