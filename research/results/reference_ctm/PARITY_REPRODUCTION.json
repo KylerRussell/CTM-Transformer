@@ -1,0 +1,12 @@
+{
+ "phase": "P",
+ "script": "tasks/parity/scripts/train_ctm_75_25.sh (official, unchanged settings), seeds 0-2, 200,000 updates",
+ "test_accuracy_most_certain_final": {
+  "seed0": 0.9258,
+  "seed1": 1.0,
+  "seed2": 1.0
+ },
+ "rule": "succeeds if at least 2 of 3 seeds reach at least 99% per-position test accuracy at the most certain tick",
+ "outcome": "succeeds (2 of 3); the CTM paper reports 2 of 3 runs perfect",
+ "finished_utc": "2026-12-01T03:10"
+}

@@ -394,7 +394,8 @@ Both models are at their tuned learning rates. CTsqS was tuned in the same grid 
 | Parity | 49% (chance) | 65–100% |
 
 - **What this shows:** at these budgets the CTM learns none of the four tasks, so the merge loses no ability the CTM shows here.
-- **What it does not show:** it does not show the CTM cannot learn them with its much longer published budgets (200,000 updates for parity). **[Pending: a reproduction of the CTM's published parity result with its own code and settings, three seeds, running.]**
+- **The installation is sound.** Run with its authors' parity script and settings (75 ticks, d_model 1024, 200,000 updates), the same code reproduces the published result: test accuracy at the most certain tick is 100% for two of three seeds and 92.6% for the third, as the CTM paper reports two of three runs perfect. The pre-registered rule (at least 2 of 3 seeds at 99%) holds.
+- **What it does not show:** the CTM can learn parity given 200,000 updates, 40 times our parity budget. Its failures here are failures at our budgets, not evidence that it cannot learn these tasks.
 
 **Time to bind** (Figure 5). Runs bind at 3,000–5,000 updates or not at all (one Dans run bound at 9,000), so the fixed budget does not turn slow binders into failures. Log-rank tests on confirmatory seeds: CTsqS against Dans, p = 0.004 (seeds 5–14) and p = 0.001 (seeds 15–24).
 
@@ -458,7 +459,7 @@ The CTM mechanisms do not help here.
 
 **Limitations.**
 - **Scale:** our language models are 50M parameters at about 8 tokens per parameter. The CTM's benefits may need a scale or a task we did not reach. **[Pending: a second model size.]**
-- **The reference CTM.** At our budgets the official CTM learns none of our tasks. That tells us the merge loses no ability the CTM shows here; it does not tell us how the CTM compares with long training. **[Pending: the reproduction of its published parity result.]** Our conclusions concern the mechanisms as merged: a pre-norm residual state, additive injection, 4-tick neuron histories of width 4, and AdamW.
+- **The reference CTM.** At our budgets the official CTM learns none of our tasks, although the same code reproduces its published parity result with its own 200,000-update budget. The merge loses no ability the CTM shows at our budgets; how the two compare under long training is not tested. Our conclusions concern the mechanisms as merged: a pre-norm residual state, additive injection, 4-tick neuron histories of width 4, and AdamW.
 - **Initialization:** zero initialization starts optimization in Dans's basin. **[Pending: a warm-started variant.]**
 - **Seeds:** five for the main language-model arms, three for T8x and two for the untuned screens, whose comparisons are untested.
 - **Training setup:** we used AdamW throughout, while Leon (2026) reports SGD for the biological mechanisms.
@@ -519,7 +520,8 @@ A Transformer can take on the Continuous Thought Machine's mechanisms in its own
 | Recall | In text, and its emergence, d704 | Both at ceiling |
 | Recall | Two-hop | Not learnable by any model |
 | Recall | Reference CTM, recall (lr grid, seeds 5–24) | 0/15 and 0/20 bound; CTsqS binds more reliably |
-| Algorithmic | Reference CTM, copy, sort, parity | None learned at 5,000 updates; published-parity reproduction running |
+| Algorithmic | Reference CTM, copy, sort, parity | None learned at 5,000 updates |
+| Algorithmic | Reference CTM, published parity result (official script, 200,000 updates) | Reproduced: 2 of 3 seeds at 100% (third 92.6%) |
 | Lifelong | Without and with replay | No CTM win |
 
 ## Appendix C. Pre-registration commits

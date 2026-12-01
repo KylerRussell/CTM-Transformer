@@ -59,11 +59,13 @@ others unnecessary run first.
 - **Appendix C (concern 10, 2026-11-29):** 43 tests; 39 rules committed before the first run, 4 committed 1-5 minutes
   after launch but before any result; reused runs disclosed. `scripts/appendix_c.py`.
 
+- **Parity reproduction (concern 2, 2026-12-01):** the official script reproduces the published result: seeds 1 and 2 at
+  100% test accuracy, seed 0 at 92.6% (rule: 2 of 3 at 99%, holds). R1-R3 stand as validated.
+
 ## Running
 
 | Concern | Test | Status |
 |---|---|---|
-| 2 | Reproduction of the CTM's published parity result (official script, 200,000 updates, seeds 0-2 in parallel) | started 2026-11-27, about 65 h |
 
 ## Not yet designed (marked Pending in the draft)
 
