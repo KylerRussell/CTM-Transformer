@@ -13,6 +13,10 @@ Arms (400M tokens, the existing recipe and data, lr 2e-3):
 - CTnlmW: CTnlm (neuron-level models) warm-started; seeds 1234, 2.
 Loss: the training runs' final evaluation, the 1,024 held-out windows of scripts/lm_unified_eval.py at 16 ticks.
 
+Correction (2026-12-01, before any CTnlmW run completed): the first CTnlmW config also dropped CTnlm's depth-dependent
+micro-batch and switched its compilation path, so CTnlmW_lr0.002_s2 ran out of memory at update 3. CTnlmW now keeps
+CTnlm's training settings exactly; only the initialization differs. The run was restarted from update 0. Rules unchanged.
+
 Rules, fixed before any run (one-sided Welch tests on per-seed losses):
 - W1, primary: warm start helps CTsqS if CTsqSW's mean is lower than CTsqS's five-seed mean (scripts/lm_revision.py)
   with p < 0.05; it hurts if higher with p < 0.05; otherwise no difference is shown (difference and 95% interval
@@ -49,7 +53,7 @@ def final_loss(d):
 
 def plan():
     jobs=[(a,2e-3,s) for a in ('CTsqSW','CTnlmW') for s in SEEDS[a]]
-    jobs.sort(key=lambda j:(SEEDS[j[0]].index(j[2]),j[0]!='CTsqSW'))  # CTsqSW and CTnlmW alternate by seed
+    jobs.sort(key=lambda j:(j[0]!='CTsqSW',SEEDS[j[0]].index(j[2])))  # CTsqSW (rule W1) before CTnlmW (reported)
     if (OUT/'STAGE2.json').exists():
         st=json.loads((OUT/'STAGE2.json').read_text())
         jobs+=[('CTsqSW',lr,1234) for lr in STAGE2_LRS]+([('CTsqSW',st['lr'],s) for s in STAGE2_SEEDS] if st.get('lr') else [])
@@ -59,7 +63,8 @@ def plan():
 def config(arm,lr,seed):
     run=json.loads((Path(BASE[arm])/'config.json').read_text());t=run['train'];d=RUNS/name(arm,lr,seed)
     run.update(name=name(arm,lr,seed),run_directory=str(d),seed=seed,ctm_options={'warm_start':True});t['lr']=lr
-    t['compile_ctm']=True;t.pop('micro_batch_by_depth',None);t['snapshot_interval']=400
+    if arm=='CTsqSW':t['compile_ctm']=True;t.pop('micro_batch_by_depth',None)  # as CTsqS's seeds 3-5 (scripts/lm_revision.py)
+    t['snapshot_interval']=400  # CTnlmW keeps CTnlm's training settings (compile, micro_batch_by_depth): only the initialization differs
     return run
 
 
