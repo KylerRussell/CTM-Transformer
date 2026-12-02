@@ -62,6 +62,10 @@ others unnecessary run first.
 - **Parity reproduction (concern 2, 2026-12-01):** the official script reproduces the published result: seeds 1 and 2 at
   100% test accuracy, seed 0 at 92.6% (rule: 2 of 3 at 99%, holds). R1-R3 stand as validated.
 
+- **Second size (concern 7, 2026-12-02):** d384, 14.2M non-embedding, lr grid and five seeds per arm. Seed spread is 5x
+  d704's, so the rules give CTsq and CTsqS inconclusive (CTsqS -0.001; paired, exploratory: 90% CI -0.013 to +0.012).
+  Dans leads T8 by only 0.018 (0.056 at d704; change -0.038, CI -0.069 to -0.006); T8x 0.709 ahead. `lm_size/LM_SIZE.md`.
+
 ## Running
 
 | Concern | Test | Status |
@@ -70,5 +74,4 @@ others unnecessary run first.
 ## Not yet designed (marked Pending in the draft)
 
 - Concern 2b: a warm-started (non-zero-init) variant, to test the basin bias.
-- Concern 7: a second model size.
 - Concern 9: a harder recall-in-text variant (more pairs, interference).

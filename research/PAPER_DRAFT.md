@@ -248,6 +248,23 @@ The screens are compared with the five-seed Dans mean without a test.
   - T8x also sees 8.4 times the data, at about 70 tokens per non-embedding parameter against 8. It shows how best to spend a compute budget at this scale, not which architecture is better on fixed data.
   - At Dans's compute at 4 ticks, the 20-layer Transformer (2.5 times the parameters) is 0.0135 nats ahead of Dans at 4 ticks (3.572 against 3.586; 95% CI 0.004 to 0.023). Even at 16 ticks, four times that compute, Dans does not reach it (3.575).
 
+**A second size** (`scripts/lm_size.py`; rules fixed before the runs). We repeated the comparison at d384: 14.2M non-embedding parameters (0.30×) and 120M tokens, the same tokens per parameter. Every arm had its own learning-rate grid, with no default rate, and five seeds; the same rules apply.
+
+| Model (d384) | Learning rate | Mean [95% CI] | vs Dans |
+|---|---:|---|---:|
+| **Dans** | 4e-3 | **4.239** [4.199, 4.279] | – |
+| CTsq | 2.8e-3 | 4.250 [4.219, 4.281] | +0.011 |
+| CTsqS | 4e-3 | 4.238 [4.202, 4.274] | −0.001 |
+| T8 | 4e-3 | 4.256 [4.240, 4.273] | +0.018 |
+| T8x (Dans's training compute) | 4e-3 | 3.530 [3.521, 3.539] | −0.709 |
+
+- **Seeds matter far more at this size.** The recurrent arms' seed-to-seed standard deviation is 0.025–0.032 nats, against 0.005–0.006 at d704. The effect is shared across recurrent arms of the same seed: seeds 2 and 4 are the worst for Dans, CTsq and CTsqS alike, but not for T8. The seed fixes the data order and the tick sequence, so the small recurrent models are sensitive to their tick sequence.
+- **CTM arms against Dans: inconclusive by the pre-registered rules** (CTsq +0.011, CTsqS −0.001; 90% intervals about ±0.035).
+  - Exploratory, not pre-registered: paired by seed, CTsqS minus Dans is −0.001 (90% CI −0.013 to +0.012), inside the 0.02 margin. CTsqS shares Dans's rate, and so its tick sequence. CTsq does not share Dans's rate, and pairing does not narrow its interval.
+- **Dans does not beat T8 at d384.** It is 0.018 nats ahead (95% CI −0.022 to +0.057), against 0.056 at d704. The advantage is smaller at the smaller size (change −0.038; 95% CI −0.069 to −0.006).
+- **The compute-matched Transformer is far ahead:** T8x is 0.709 nats better than Dans (0.408 at d704).
+- **Across sizes,** the CTM arms' gaps to Dans do not change detectably (CTsq +0.005, 95% CI −0.032 to +0.041; CTsqS −0.010, 95% CI −0.048 to +0.029).
+
 **The mechanisms are used.** At the final checkpoint, removing a mechanism at evaluation costs:
 - synchronization queries: 0.063 and 0.070 nats;
 - output synchronization: 0.011;
@@ -458,7 +475,7 @@ The CTM mechanisms do not help here.
 **Where synchronization helps.** Our one robust advantage is in learning key-value binding at small width. Controls attribute it to the second-order synchronization statistic: not to the sink, not to the extra query pathway, and not to the baseline's sampler. The advantage is about finding the solution, not its quality. It shrinks with width and is absent once pretraining has formed in-context recall. A plain Transformer at the same width binds at least as reliably, so synchronization repairs a weakness of the small recurrent model rather than exceeding the Transformer. Probes show it acts during learning: bound models form the same kind of retrieval head with or without it, and no longer need it once bound.
 
 **Limitations.**
-- **Scale:** our language models are 50M parameters at about 8 tokens per parameter. The CTM's benefits may need a scale or a task we did not reach. **[Pending: a second model size.]**
+- **Scale:** our language models are 14M and 47M non-embedding parameters at about 8 tokens per parameter. Over that range the CTM arms' gap to Dans does not change detectably, while Dans's per-parameter lead over the Transformer grows with size (0.018 to 0.056). The CTM's benefits may need a scale we did not reach; a larger rung at the same standard was beyond our compute.
 - **The reference CTM.** At our budgets the official CTM learns none of our tasks, although the same code reproduces its published parity result with its own 200,000-update budget. The merge loses no ability the CTM shows at our budgets; how the two compare under long training is not tested. Our conclusions concern the mechanisms as merged: a pre-norm residual state, additive injection, 4-tick neuron histories of width 4, and AdamW.
 - **Initialization:** zero initialization starts optimization in Dans's basin. **[Pending: a warm-started variant.]**
 - **Seeds:** five for the main language-model arms, three for T8x and two for the untuned screens, whose comparisons are untested.
@@ -505,6 +522,7 @@ A Transformer can take on the Continuous Thought Machine's mechanisms in its own
 | LM | Five seeds, TOST (CTsq, CTsqS against Dans) | Worse than Dans (+0.006, +0.009; Holm p 0.039, 0.030) and inside the 0.02 equivalence margin |
 | LM | Dans against T8 and compute-matched T8x | Beats T8 by 0.056; does not beat T8x (T8x 0.41 better) |
 | LM | Dans at 4 ticks against T20 (reported) | T20 0.0135 better |
+| LM | Second size, d384 (lr grid, five seeds, same rules) | CTsq, CTsqS inconclusive against Dans (CTsqS −0.001; paired, exploratory: inside the margin); Dans does not beat T8 (lead 0.018, smaller than at d704) or T8x |
 | LM | CTM loss (four forms) | Collapse, or stable at +0.27 nats |
 | LM | Adaptive compute, calibration | No advantage over Dans |
 | LM | Selective prediction (AUROC; max probability, CTM certainty) | No difference from Dans; certainty worse than max probability for every model |

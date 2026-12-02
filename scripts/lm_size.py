@@ -39,8 +39,10 @@ def name(arm,lr,seed):return f'{arm}_lr{lr:g}_s{seed}'
 
 
 def loss(d):
-    from scripts.lm_revision import loss as revision_loss
-    d=Path(d);return revision_loss(d) if d.exists() else None
+    d=Path(d);return _revision_loss(d) if d.exists() else None
+
+
+from scripts.lm_revision import loss as _revision_loss  # bound at import: summarize() points lm_revision.loss at loss()
 
 
 def mean_depth():
