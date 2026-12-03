@@ -17,7 +17,7 @@ We merge them into the Transformer's own components, rather than attaching a CTM
 - spending Dans's training compute on 8.4 times the tokens instead, the same 8-layer Transformer is 0.41 nats better than Dans;
 - at Dans's 4-tick compute, a 20-layer Transformer is 0.014 nats better than Dans at 4 ticks.
 
-Held-out loss stops improving by about 8 ticks in every recurrent model, although the state keeps changing by about 0.2% per tick.
+Held-out loss stops improving by about 8 ticks in every recurrent model, although the state keeps changing by about 0.2% per tick. Warm-starting the mechanisms instead of zero-initializing them changes nothing, and the comparison at a second size (14M parameters) is consistent with these results.
 
 **The CTM's training claims**, as merged here: certainty is not a usable stopping signal, calibration does not distinguish the models, and the CTM loss destabilizes the recurrence.
 
@@ -270,7 +270,12 @@ The screens are compared with the five-seed Dans mean without a test.
 - output synchronization: 0.011;
 - neuron-level models: 0.005–0.010.
 
-The neuron-level models were unused at step 500 and came into use late. **[Pending: a warm-started variant, to test whether zero initialization keeps the optimization in Dans's basin.]**
+The neuron-level models were unused at step 500 and came into use late.
+
+**Zero initialization is not what holds the CTM Transformer level with Dans** (`scripts/lm_warm.py`; rules fixed before the runs). Every CTM addition starts at zero, so training starts in Dans's basin. We warm-started CTsqS instead, giving each addition the ordinary initialization of its kind (projections and sink keys normal(0, init_std), sink gates 0.5); every other parameter, the data order and the tick sequence were unchanged.
+- Warm-started CTsqS scores 3.5782, 3.5908 and 3.5859 on seeds 1234, 2 and 3, against 3.5791, 3.5925 and 3.5874 zero-initialized.
+- Against CTsqS's five seeds, the difference is +0.0012 (95% CI −0.011 to +0.014): no difference by the pre-registered rule. It stays 0.010 behind Dans.
+- **[Pending: warm-started CTnlm, two seeds, reported only, still training; and the cost of removing each mechanism in the warm-started models.]**
 
 **Capability breakdown.** We split held-out loss by repeated (copyable) and novel tokens, by retention distance up to 1,023 tokens, and by position. No variant shows a category-specific advantage.
 
@@ -437,7 +442,14 @@ Both models are at their tuned learning rates. CTsqS was tuned in the same grid 
 - **Pretrained language models** (d704; 100M tokens of continued pretraining with recall problems in text, from the 400M-token checkpoints):
   - both Dans and CTsqS reach 100% in distribution and 97–100% on N 17–32;
   - snapshots every 25 updates show recall emerging after 50–75 updates in both (Figure 4).
-  - Both measures are at ceiling, and the replicates share two base checkpoints per model, so this shows only that pretraining supplies the binding. It does not test for a difference. **[Pending: a harder in-text variant with more pairs and interference.]**
+  - Both measures are at ceiling, and the replicates share two base checkpoints per model, so this shows only that pretraining supplies the binding. It does not test for a difference.
+- **A harder version in text** (`scripts/recall_interference.py`; rules fixed before the runs):
+  - **The task:** up to 48 assignments in training and up to 96 out of distribution, over keys that are reassigned, so the query asks for a key's latest value and its earlier values are wrong answers in context.
+  - **The replication:** each arm continues from its five independently pretrained 400M-token models, so its five runs share no base checkpoint.
+  - **No arm is at ceiling** (OOD 87–96%), so the comparison is informative.
+  - **CTsqS and Dans are level:** in distribution 100.0% against 99.8%; out of distribution 91.8% against 91.2% (difference +0.5 points, 95% CI −4.0 to +5.1). Neither beats the other by the pre-registered 5 points.
+  - **T8** scores 100.0% and 93.6%, not detectably different from either.
+  - **Overwriting is solved by every model:** fewer than 1% of answers are a key's earlier value. Errors come from length (accuracy falls at the longest problems), and more ticks do not help (CTsqS seed 1234: 93.6% at 4 ticks, 93.9% at 64).
 - **Two-hop recall** (A→B, B→value): T8, Dans and CTsqS all stay at about 33% through 40,000 (T8) and 20,000 (recurrent) updates. Ticks do not help.
 
 ![Figure 4](figures/fig4_recall_emergence.png)
@@ -477,7 +489,7 @@ The CTM mechanisms do not help here.
 **Limitations.**
 - **Scale:** our language models are 14M and 47M non-embedding parameters at about 8 tokens per parameter. Over that range the CTM arms' gap to Dans does not change detectably, while Dans's per-parameter lead over the Transformer grows with size (0.018 to 0.056). The CTM's benefits may need a scale we did not reach; a larger rung at the same standard was beyond our compute.
 - **The reference CTM.** At our budgets the official CTM learns none of our tasks, although the same code reproduces its published parity result with its own 200,000-update budget. The merge loses no ability the CTM shows at our budgets; how the two compare under long training is not tested. Our conclusions concern the mechanisms as merged: a pre-norm residual state, additive injection, 4-tick neuron histories of width 4, and AdamW.
-- **Initialization:** zero initialization starts optimization in Dans's basin. **[Pending: a warm-started variant.]**
+- **Initialization:** zero initialization starts optimization in Dans's basin, but warm-starting CTsqS changes nothing measurable (+0.001 nats).
 - **Seeds:** five for the main language-model arms, three for T8x and two for the untuned screens, whose comparisons are untested.
 - **Training setup:** we used AdamW throughout, while Leon (2026) reports SGD for the biological mechanisms.
 - **Reproducibility:** compiled kernels make runs reproducible only to about 1e-4 in loss.
@@ -522,6 +534,7 @@ A Transformer can take on the Continuous Thought Machine's mechanisms in its own
 | LM | Five seeds, TOST (CTsq, CTsqS against Dans) | Worse than Dans (+0.006, +0.009; Holm p 0.039, 0.030) and inside the 0.02 equivalence margin |
 | LM | Dans against T8 and compute-matched T8x | Beats T8 by 0.056; does not beat T8x (T8x 0.41 better) |
 | LM | Dans at 4 ticks against T20 (reported) | T20 0.0135 better |
+| LM | Warm-started CTsqS (three seeds) | No difference from zero-initialized CTsqS (+0.0012, 95% CI −0.011 to +0.014) |
 | LM | Second size, d384 (lr grid, five seeds, same rules) | CTsq, CTsqS inconclusive against Dans (CTsqS −0.001; paired, exploratory: inside the margin); Dans does not beat T8 (lead 0.018, smaller than at d704) or T8x |
 | LM | CTM loss (four forms) | Collapse, or stable at +0.27 nats |
 | LM | Adaptive compute, calibration | No advantage over Dans |
@@ -536,6 +549,7 @@ A Transformer can take on the Continuous Thought Machine's mechanisms in its own
 | Recall | Width 256 | Does not hold (9/10 vs 6/10) |
 | Recall | Probes: sync-query use (P1), retrieval precursor (P2) | Bound solution does not need the sync query; small early attention tilt (p = 0.004) that does not predict which runs bind |
 | Recall | In text, and its emergence, d704 | Both at ceiling |
+| Recall | Harder in text (reassigned keys, up to 96 assignments; five base models per arm) | No difference (CTsqS − Dans OOD +0.5 points, 95% CI −4.0 to +5.1); T8 level |
 | Recall | Two-hop | Not learnable by any model |
 | Recall | Reference CTM, recall (lr grid, seeds 5–24) | 0/15 and 0/20 bound; CTsqS binds more reliably |
 | Algorithmic | Reference CTM, copy, sort, parity | None learned at 5,000 updates |
