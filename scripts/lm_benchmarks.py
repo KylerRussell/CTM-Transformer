@@ -67,11 +67,11 @@ def evaluate(run_dir,device):
         c=[eot]+tok.encode(context).ids;full=[eot]+tok.encode(text).ids
         target=full[len(c):] if full[:len(c)]==c else tok.encode(' '+word).ids
         s=(c+target)[-MAX_LEN:];seqs.append(s);spans.append(len(target))
-    lam=token_logprobs(model,recurrent,seqs,device,batch=32)
+    lam=token_logprobs(model,recurrent,seqs,device,batch=8)  # 8 and 64 (2026-12-04, from 32 and 256: memory beside recall workers); per-sequence results do not depend on the batch
     acc=sum(all(t[-k:]) for (_,t),k in zip(lam,spans))/len(lam);nll=sum(-sum(l[-k:]) for (l,_),k in zip(lam,spans))/len(lam)
     pairs=[json.loads(l) for l in (DATA/'blimp.jsonl').read_text().splitlines()]
     enc=lambda s:[eot]+tok.encode(s).ids
-    scores=token_logprobs(model,recurrent,[enc(p['good']) for p in pairs]+[enc(p['bad']) for p in pairs],device,batch=256)
+    scores=token_logprobs(model,recurrent,[enc(p['good']) for p in pairs]+[enc(p['bad']) for p in pairs],device,batch=64)
     good,bad=scores[:len(pairs)],scores[len(pairs):]
     right=[sum(g[0])>sum(b[0]) for g,b in zip(good,bad)];by={}
     for p,r in zip(pairs,right):by.setdefault(p['paradigm'],[]).append(r)
