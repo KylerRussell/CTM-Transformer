@@ -1,6 +1,6 @@
 # Thinking Inside the Transformer: A Controlled Study of Continuous Thought Machine Mechanisms in Language Models
 
-*Revision draft, 2026-12-04, after external review (`research/REVIEW_RESPONSE.md`). Figures: `scripts/paper_figures.py` (`research/figures/`). Every number is from a committed result; each test's rules were fixed in its script before its results existed (Appendix C).*
+*Revision draft, 2026-12-04, after two external reviews. Every number is from a committed result, and each test's rules were fixed before its results existed (Appendix C). Items marked **[Pending]** await runs in progress.*
 
 ---
 
@@ -13,22 +13,24 @@ Do the mechanisms of the Continuous Thought Machine (CTM) and the Continuous Mem
 
 We merge them into the Transformer's own components, rather than attaching a CTM as a separate module. Each addition is zero-initialized, so the untrained model equals the RDT reference (Dans) at any tick count and the plain Transformer at one tick. Every comparison is held to the same standard: matched size, tuned learning rates on a √2 grid, replicate seeds, and rules fixed before the runs. All claims are about the mechanisms *as merged here*, at 50M parameters and 400M tokens for language modelling, and at 1.6M parameters for controlled tasks.
 
-**Language modelling.** No variant is better than Dans. On five seeds, the two tuned CTM arms are slightly worse: CTsq by 0.006 nats and CTsqS by 0.009 (Holm p = 0.039 and 0.030). Both differences also lie inside a 0.02-nat equivalence margin, so the cost is detectable but small. The mechanisms are used: removing synchronization from the queries costs 0.06–0.07 nats. Dans beats the parameter-matched 8-layer Transformer by 0.056 nats, but only per parameter:
+**Language modelling.** No variant is better than Dans. On five seeds, the two tuned CTM arms are slightly worse: CTsq by 0.006 nats and CTsqS by 0.009 (Holm p = 0.039 and 0.030), each worse on all five seeds paired by seed. The cost is small: inside a 0.02-nat equivalence margin, though not inside 0.005. The mechanisms are used: removing synchronization from the queries costs 0.06–0.07 nats. Dans beats the parameter-matched 8-layer Transformer by 0.056 nats, but only per parameter:
 - spending Dans's training compute on 8.4 times the tokens instead, the same 8-layer Transformer is 0.41 nats better than Dans;
 - at Dans's 4-tick compute, a 20-layer Transformer is 0.014 nats better than Dans at 4 ticks.
 
-Held-out loss stops improving by about 8 ticks in every recurrent model, although the state keeps changing by about 0.2% per tick. Warm-starting the mechanisms instead of zero-initializing them changes nothing, and the comparison at a second size (14M parameters) is consistent with these results.
+Held-out loss stops improving by about 8 ticks in every recurrent model, although the state keeps changing by about 0.2% per tick. Warm-starting the mechanisms instead of zero-initializing them changes the loss by at most 0.001 nats. At a second size (14M parameters) the comparison with Dans is inconclusive, because seed-to-seed variation is five times larger there. **[Pending: the neuron-level-model arm tuned on five seeds; a Transformer matched to Dans's training FLOPs on the same tokens; LAMBADA and BLiMP.]**
 
-**The CTM's training claims**, as merged here: certainty is not a usable stopping signal, calibration does not distinguish the models, and the CTM loss destabilizes the recurrence.
+**The CTM's training claims**, as merged here: certainty is not a usable stopping signal, calibration does not distinguish the models, and the CTM loss destabilizes the recurrence. **[Pending: real early exit with frozen states; the CTM loss with truncated backpropagation.]**
 
-**One positive result: synchronization and key-value binding.** At width 128, synchronization-driven queries with an attention sink (CTsqS) learn key-value binding in 15 of 20 confirmatory runs, against 2 of 20 for Dans (p = 3 × 10⁻⁵). Pre-registered controls attribute the gain to second-order synchronization:
+**One positive result: synchronization and key-value binding.** At width 128, synchronization-driven queries with an attention sink (CTsqS) learn key-value binding in 15 of 20 confirmatory runs, against 2 of 20 for Dans (p = 3 × 10⁻⁵). Pre-registered controls rule out three simpler explanations:
 - the sink alone binds in 1 of 20;
 - the same query pathway carrying a first-order running mean, with identical parameters, binds in 3 of 20;
 - Dans with a smaller tick sampler binds in 5 of 20.
 
+**[Pending: whether the gain needs accumulation over ticks or the pair products specifically, against an instantaneous-product query and a learned nonlinear query; synchronization queries without the sink on all 20 seeds; two simple fixes to the RDT.]**
+
 Probes show that binding is the formation of a single retrieval head, and that the bound model no longer needs the synchronization query: synchronization helps the model learn the binding, but is not part of the solution.
 
-The plain Transformer binds in 19 of 20. The official CTM, trained from its authors' code on the same task, binds in 0 of 20, and at our budgets learns none of copy, sort or parity either. The advantage over Dans narrows at width 256 and is absent in pretrained language models.
+The plain Transformer binds in 19 of 20. The official CTM, trained from its authors' code on the same task and budget, binds in 0 of 20. The advantage over Dans narrows at width 256 and is absent in pretrained language models.
 
 We conclude that, at this scale, a Transformer can host the CTM's mechanisms and uses them, but on language modelling they cost a little against a tuned RDT rather than helping, and the RDT's own advantage over the Transformer holds per parameter, not per unit of compute. Synchronization does carry a specific inductive bias that helps a small recurrent model learn binding.
 
@@ -55,11 +57,13 @@ A head can be bypassed. We therefore **merge** the mechanisms into the thinking 
 2. **A pre-registered comparison** with a tuned RDT and the plain Transformer on language modelling (§5.1–5.3), with:
    - a √2 learning-rate grid for every arm;
    - five seeds and equivalence tests;
-   - Transformers matched in compute as well as parameters;
+   - Transformers matched in parameters, in training compute (more tokens) and in training FLOPs on the same tokens;
+   - downstream benchmarks (LAMBADA, BLiMP) and early exit with real state freezing;
    - ablations and liveness checks;
    - tests of the CTM's adaptive-compute, calibration and training-loss claims.
-3. **A confirmation that tick-scaling extrapolation belongs to recurrence** trained with input-scaled ticks (§5.4). This is a known result for looped and recurrent networks (Schwarzschild et al., 2021; Bansal et al., 2022; Fan et al., 2025). We confirm it here, including for the CTM variants, and add one serial parity solution as a case study.
-4. **An attributed effect of synchronization on learning key-value binding** in small recurrent models, with controls for the sink, the extra query pathway and the baseline's tick sampler (§5.5). We also map where it ends, and train the official CTM on the same tasks.
+3. **An effect of synchronization on learning key-value binding** in small recurrent models, with controls for the sink, the extra query pathway and the baseline's tick sampler (§5.5). We also map where it ends, and train the official CTM on the same tasks.
+
+We also confirm, in our setting, the known result that extrapolation by thinking longer belongs to recurrence trained with input-scaled ticks (§5.4; Schwarzschild et al., 2021; Bansal et al., 2022; Fan et al., 2025), for the CTM variants as for the RDT.
 
 Most of our tests find no advantage for the CTM mechanisms over a tuned RDT, and we report every one (Appendix B).
 
@@ -106,7 +110,7 @@ $$T = \min(1 + N, 48), \qquad N \sim \mathrm{Poisson}(e^{\tau}), \qquad \tau \si
 
 This has mean 15.8; evaluation uses T = 16. Backpropagation runs through every tick, with no truncation. A forward pass applies 2 + 4T + 2 layers per token: 68 at 16 ticks, against 8 for the 8-layer Transformer (T8).
 
-**How Dans was chosen.** Dans is the outcome of a recipe study at this scale, run before any CTM experiment. We compared Huginn's sandwich norm, pre-norm, concatenation and additive injection, random and zero initial states, and coda norms. Each variant ran at lr 1e-3, 2e-3 and 4e-3 with its one-tick twin. A recipe was adopted only if its randomized-depth loss beat the best earlier RDT and was at least 0.04 nats below its own one-tick twin, so that the recurrence still pays. The name records the choices: variant D (pre-norm, zero state), **a**dditive injection, **n**o coda norm, and an RMSNorm on the recurrent **s**tate. At one tick, Dans is exactly T8.
+**How Dans was chosen.** Dans is the outcome of a recipe study at this scale, run before any CTM experiment. We compared Huginn's sandwich norm, pre-norm, concatenation and additive injection, random and zero initial states, and coda norms. Each variant ran at lr 1e-3, 2e-3 and 4e-3 with its one-tick twin. A recipe was adopted only if its randomized-depth loss beat the best earlier RDT and was at least 0.04 nats below its own one-tick twin, so that the recurrence still pays. The name records the choices: variant D (pre-norm, zero state), **a**dditive injection, **n**o coda norm, and an RMSNorm on the recurrent **s**tate. At one tick, Dans is exactly T8. Table D1 (Appendix D) gives every recipe tried.
 
 ### 3.2 The mechanisms
 
@@ -132,13 +136,26 @@ with a per-head gate g = 0 at initialization.
 
 $$W_{\text{down}}\big[(\mathrm{silu}(a_t) + c \odot m_t) \odot W_{\text{up}} u\big] \ \ (\text{CTnlm}), \qquad W_{\text{down}}\big[m_t \odot W_{\text{up}} u\big] \ \ (\text{CTnlmA}),$$
 
-where a_t is the gate pre-activation and the per-neuron scale c is 0 at initialization. CTnlmA follows the CTM and is not zero-initialized.
+where a_t is the gate pre-activation and the per-neuron scale c is 0 at initialization. CTnlmA follows the CTM and is not zero-initialized. CTnlm16 is CTnlm with a history of M = 16 ticks.
+
+**Homeostasis (CTsqH; Leon, 2026).** Each gate neuron j of each thinking layer has a threshold θ_j, which is not trained by gradient and starts at 0. The gate activation becomes silu(a_j − θ_j). After each optimizer step,
+
+$$\theta_j \leftarrow \mathrm{clip}\big(\theta_j + \eta\,(r_j - \rho),\ -2,\ 2\big), \qquad \eta = 0.01,\ \rho = 0.12,$$
+
+where r_j is the fraction of the step's tokens and ticks at which a_j > θ_j. CTsqH is CTsq with these thresholds.
 
 **The first-order control (CTsq1S, §5.5).** Identical to CTsqS, except that the products are replaced by single neurons:
 
 $$\alpha_{t,i} = \gamma_i\,\alpha_{t-1,i} + z_{t,l_i}.$$
 
 It has the same parameter count.
+
+**Second-review controls (§5.5).** All are CTsqS with the query feature changed:
+- **CTsq0S:** no accumulation over ticks. The query at tick t carries the products z_{t−1,l_i} z_{t−1,r_i} of the previous tick alone (α = products, β = 1).
+- **CTsqMS:** the products are replaced by a learned nonlinear feature silu(W z_t), with W of size d × P, accumulated as in CTsqS. With the query projection this is a two-layer query MLP (1% more parameters at width 128).
+- **CTsqM0S:** CTsqMS without accumulation.
+
+Two fixes to the RDT itself: **DansF**, Dans with a per-tick scale and shift of the injected input (zero-initialized; the shift is a per-tick step embedding), and **DansT2**, Dans trained and evaluated at a fixed 2 ticks.
 
 **Exactness.** Unit tests check that:
 - the untrained model equals Dans at any tick count, and T8 at one tick;
@@ -155,13 +172,33 @@ It has the same parameter count.
 | **CTsqS** | CTsq + CMM sink (the CTM Transformer's best) | yes | all |
 | CTso | synchronization output | yes | §5.1 |
 | CTnlm | neuron-level models, added to the activation | yes | §5.1, 5.4 |
-| CTnlmA | neuron-level models as the activation | no | §5.2, 5.4, 5.6 |
+| CTnlmA | neuron-level models as the activation | no | §5.2, 5.4, App. G |
 | CTfull | CTnlm + CTsq + CTso | yes | §5.1, 5.4 |
 | CTsqH | CTsq + homeostatic thresholds (Leon, 2026) | yes | §5.1, 5.2 |
 | CTsqL, CTsqLD | CTsq trained with the CTM loss; LD on detached readouts | yes (objective differs) | §5.2 |
 | DansS, DansT4, CTsq1S | controls: Dans + sink; Dans with a mean-4 tick sampler; first-order query + sink | yes | §5.5 |
+| CTsq0S, CTsqMS, CTsqM0S, DansF, DansT2 | second-review controls (above) | yes | §5.5 |
+| CTnlm16 | CTnlm with a 16-tick history | yes | §5.1 |
+| CTsqLT8, CTsqLT4, CTsqLFT8 | CTsq with the CTM loss and backpropagation through the last 8 or 4 ticks (LF: plus the final-tick loss) | yes (objective differs) | §5.2 |
+| **T67** | 67-layer Transformer: Dans's training FLOPs per token on the same 400M tokens | – | §5.1 |
 
-**Size and cost.** Non-embedding parameters are 47.2M for Dans and T8, 49.2M for CTsq and CTsqS (the query projections add 2.0M), 50.1M for CTfull and 118.1M for T20. Compiled, CTsq trains at 1.12× Dans's time per update. CTnlm takes 2.1×, because per-neuron MLPs are memory-bound. Other variants ran uncompiled, and their times are not comparable.
+**Size and cost** (Table 1). Training FLOPs per token are counted as three times the forward pass (embeddings excluded, activation recomputation not counted) at the mean training depth of 15.8 ticks. Peak memory and throughput are measured from the training runs, on one RTX 3090.
+
+*Table 1. Parameters and cost at d704 (400M tokens).*
+
+| Model | Non-embedding parameters | Training GFLOPs per token | Peak memory (GiB) | Throughput (tokens/s) | Hours per run |
+|---|---:|---:|---:|---:|---:|
+| T8 | 47.2M | 0.46 | 3.6 | 50,800 | 2.2 |
+| T20 | 118.1M | 0.93 | 5.1 | 32,500 | 3.4 |
+| T67 | 395.6M | 2.80 | 11.3 (test) | [Pending] | about 10 |
+| Dans | 47.2M | 2.81 | 15.7 | 12,100 | 10.2 |
+| CTsq, CTsqS (compiled) | 49.2M | 3.09 | 17.8 | 8,400–9,200 | 13.6–14.8 |
+| CTnlm | 47.6M | 2.81 | 19.0 | 4,400 | 28.6 |
+
+- T8x is T8 run 8.4 times longer (18.3 hours).
+- The synchronization query adds about 10% of FLOPs as implemented (the pair products are matrix products with one-hot selectors).
+- CTnlm adds almost no FLOPs, but its per-neuron MLPs are memory-bound, which makes it 2.7 times slower than Dans.
+- CTnlm16 needs micro-batches of 8 at every depth (peak 18.7 GiB at 48 ticks), about 78 hours a run.
 
 ---
 
@@ -173,15 +210,17 @@ It has the same parameter count.
 - **Optimizer:** AdamW (Loshchilov and Hutter, 2019; β = 0.9, 0.95; weight decay 0.1); gradient clip 1; bf16.
 - **Learning rate:** every main arm (Dans, CTsq, CTsqS, T8, T20) is tuned on a √2 grid around 2e-3 (§5.1).
 - **Seeds:** 1234 and 2–5 (five) for Dans, CTsq, CTsqS, T8 and T20; 1234, 2 and 3 for T8x; 1234 and 2 for the untuned screens. The seed changes initialization, data order and the tick sequence.
-- **Evaluation set:** a single set throughout. Every language-model number is held-out loss on the same 1,024 validation windows (1,048,576 tokens), at 16 ticks unless stated (`scripts/lm_unified_eval.py`).
+- **Evaluation set:** a single set throughout. Every language-model number is held-out loss on the same 1,024 validation windows (1,048,576 tokens), at 16 ticks unless stated.
+- **Second size (d384):** width 384, 6 heads of 64, SwiGLU 1,024, the same layer counts; 14.2M non-embedding parameters. 917 updates of 131,072 tokens (micro-batch 16 × 1,024, accumulation 8; 120M tokens, the same 8.5 tokens per parameter), warmup 60, cosine to 10%; otherwise as at d704.
+- **Regime:** about 8 tokens per non-embedding parameter, 2.5 times below the compute-optimal ratio of about 20. Our models are undertrained by that standard, and every language-model conclusion is for this regime.
 
 **Controlled tasks.**
 - **Models:** the same architectures at width 128 (1.6M parameters; 4 heads of 32; SwiGLU 336), trained from scratch with fresh examples each step from a per-seed generator.
 - **Training:** AdamW (β = 0.9, 0.95; weight decay 0.1), warmup 200, cosine to 10%, batch 128, clip 1.
 - **Ticks:** recurrent models train with the language model's tick sampler and are evaluated at 16 ticks unless stated.
-- **Task formats** are in Table 1.
+- **Task formats** are in Table 2.
 
-*Table 1. Controlled-task formats.*
+*Table 2. Controlled-task formats.*
 
 | Task | Sequence → answer | Train | Test ID / OOD | Budget |
 |---|---|---|---|---|
@@ -198,8 +237,11 @@ It has the same parameter count.
 - **Equivalence:** claimed only by TOST with a stated margin.
 - **Time to bind:** log-rank tests, censored at the budget.
 - **Uncertainty:** we report 95% intervals.
+- **Paired analyses.** A seed fixes initialization, data order and the tick sequence, so arms are correlated across seeds. The pre-registered tests are unpaired (Welch). We report paired tests on the same seeds as a secondary analysis, and say where they differ.
+- **The equivalence margin.** 0.02 nats is about a third of Dans's lead over T8 (0.056). We also report each comparison against a margin of 0.005.
+- **Reused runs.** Some tests reuse runs whose results were known when their rules were written (Appendix C). For the main language-model comparison we also report the result on the seeds run after the rules (3–5) alone.
 
-**Pre-registration.** Every test's decision rule, thresholds and seeds were written into its script's docstring and committed before any of its results existed. Appendix C gives the commit of each and its first run: four rules were committed 1–5 minutes after launch, and some tests reuse earlier runs. Wins were confirmed on fresh seeds before being reported. Where a rule was later found to be flawed, we say so (Appendix A) and do not reinterpret the outcome.
+**Pre-registration.** Every test's decision rule, thresholds and seeds were committed to version control before any of its results existed. Four rules were committed 1–5 minutes after their first run started, before any result; Appendix C gives the details and the reused runs. Wins were confirmed on fresh seeds before being reported. Where a rule was later found to be flawed, we say so (Appendix A) and do not reinterpret the outcome.
 
 ---
 
@@ -242,13 +284,21 @@ The screens are compared with the five-seed Dans mean without a test.
   - CTsqS: +0.0091 nats (90% CI +0.0027 to +0.0154; Holm p = 0.030);
   - neither comes near the superiority margin (0.02 below Dans).
 - **Both differences are worse and, at the same time, equivalent.** Each meets the rule for "worse than Dans", and each 90% interval also lies inside the ±0.02 equivalence margin. The rules did not say which verdict takes precedence when both hold, so we report both: the cost is detectable, and smaller than the margin. No screened variant is ahead of Dans by more than 0.003.
+- **Paired by seed** (secondary), the verdicts are sharper. Both CTM arms are worse than Dans on all five seeds: CTsq +0.0062 (90% CI +0.0005 to +0.0120; one-sided p = 0.041), CTsqS +0.0091 (+0.0064 to +0.0118; p = 0.001).
+  - Against a 0.005 margin, neither is equivalent to Dans. CTsqS is worse by more than 0.005.
+  - On the seeds run after the rules (3–5) alone, paired: CTsq +0.0052 (p = 0.052), CTsqS +0.0072 (p = 0.001).
 - **The recurrent models beat the parameter-matched Transformer, per parameter only.**
   - Dans beats T8 by 0.056 nats (95% CI 0.046 to 0.066), CTsq by 0.049 and CTsqS by 0.047. But Dans trains with about 8.4 times T8's compute (67 against 8 layer applications per token at the mean training depth).
   - T8x matches Dans in both parameters and training compute: T8 trained on 8.4 times the tokens (3.36B; 12,812 updates). It reaches 3.167, 0.408 nats better than Dans (95% CI 0.396 to 0.419). By the pre-registered rule, the T8 margin is therefore not a gain per unit of compute.
   - T8x also sees 8.4 times the data, at about 70 tokens per non-embedding parameter against 8. It shows how best to spend a compute budget at this scale, not which architecture is better on fixed data.
   - At Dans's compute at 4 ticks, the 20-layer Transformer (2.5 times the parameters) is 0.0135 nats ahead of Dans at 4 ticks (3.572 against 3.586; 95% CI 0.004 to 0.023). Even at 16 ticks, four times that compute, Dans does not reach it (3.575).
+  - **[Pending: T67, a 67-layer Transformer with Dans's training FLOPs per token on the same 400M tokens (learning-rate grid, five seeds).]** T20 matches Dans only at 4 ticks, and T8x sees more data; T67 matches Dans's training compute on fixed data.
 
-**A second size** (`scripts/lm_size.py`; rules fixed before the runs). We repeated the comparison at d384: 14.2M non-embedding parameters (0.30×) and 120M tokens, the same tokens per parameter. Every arm had its own learning-rate grid, with no default rate, and five seeds; the same rules apply.
+**The neuron-level models as a first-class arm.** CTnlm was the best screened CTM variant (3.572, two seeds at 2e-3), but untuned. **[Pending: CTnlm on a learning-rate grid and five seeds, under the same rules; CTnlm16, with a 16-tick history, on two seeds.]**
+
+**Downstream benchmarks.** **[Pending: LAMBADA last-word accuracy and BLiMP minimal-pair accuracy for every five-seed arm.]**
+
+**A second size** (rules fixed before the runs). We repeated the comparison at d384 (§4): 14.2M non-embedding parameters (0.30×) and 120M tokens, the same tokens per parameter. Every arm had its own learning-rate grid, with no default rate, and five seeds; the same rules apply.
 
 | Model (d384) | Learning rate | Mean [95% CI] | vs Dans |
 |---|---:|---|---:|
@@ -272,7 +322,7 @@ The screens are compared with the five-seed Dans mean without a test.
 
 The neuron-level models were unused at step 500 and came into use late.
 
-**Zero initialization is not what holds the CTM Transformer level with Dans** (`scripts/lm_warm.py`; rules fixed before the runs). Every CTM addition starts at zero, so training starts in Dans's basin. We warm-started CTsqS instead, giving each addition the ordinary initialization of its kind (projections and sink keys normal(0, init_std), sink gates 0.5); every other parameter, the data order and the tick sequence were unchanged.
+**Zero initialization is not what holds the CTM Transformer level with Dans** (rules fixed before the runs). Every CTM addition starts at zero, so training starts in Dans's basin. We warm-started CTsqS instead, giving each addition the ordinary initialization of its kind (projections and sink keys normal(0, init_std), sink gates 0.5); every other parameter, the data order and the tick sequence were unchanged.
 - Warm-started CTsqS scores 3.5782, 3.5908 and 3.5859 on seeds 1234, 2 and 3, against 3.5791, 3.5925 and 3.5874 zero-initialized.
 - Against CTsqS's five seeds, the difference is +0.0012 (95% CI −0.011 to +0.014): no difference by the pre-registered rule. It stays 0.010 behind Dans.
 - **Warm-started CTnlm** (two seeds, reported without a test): 3.5712 against 3.5720 zero-initialized (−0.0009).
@@ -288,7 +338,7 @@ The neuron-level models were unused at step 500 and came into use late.
 - **Both reach the same loss.** Initialization decides how much the model routes through a mechanism, not how well it predicts.
 - **This answers the step-500 observation** above: the neuron-level models came into use late because they started at zero, and using them more does not help.
 
-**Capability breakdown.** We split held-out loss by repeated (copyable) and novel tokens, by retention distance up to 1,023 tokens, and by position. No variant shows a category-specific advantage.
+**Capability breakdown.** We split held-out loss by repeated (copyable) and novel tokens, by retention distance up to 1,023 tokens, and by position (Table F2, Appendix F). Neither tuned CTM arm differs from Dans on any category by the rule.
 
 ### 5.2 The CTM's own training mechanisms
 
@@ -304,7 +354,7 @@ In each case:
 
 The gradient through ticks 2 and later is 30–200 times larger than in a healthy model. Stopping the CTM loss's gradient at each tick's state (CTsqLD) ends the instability, which identifies the per-tick gradient into the recurrence as the cause. It costs 0.27 nats (3.840 against 3.574), and it does not make certainty a usable stopping signal.
 
-The collapse may be specific to our additive, normalized-state recurrence. We did not try the standard stabilizers: truncating backpropagation to the last k ticks, or reweighting the loss across ticks.
+The collapse may be specific to our additive, normalized-state recurrence. **[Pending: the standard stabilizer, backpropagation through the last 8 or 4 ticks only (as in Huginn), in three 200-update pilots under the same pilot rule; a passing pilot runs at 400M tokens on two seeds, and its certainty is tested as a stopping signal.]** Until then, our conclusions about certainty concern models trained with the final-tick cross-entropy, or with the detached CTM loss.
 
 **The CMM attention sink** opens (gates 0.4–0.8) but receives little attention weight in the language model. Removing it costs 0.004–0.006 nats.
 
@@ -324,7 +374,7 @@ The collapse may be specific to our additive, normalized-state recurrence. We di
 
 - From 8 to 96 ticks, the loss changes by less than 0.0005 for every recurrent model.
 - **The state does not reach a fixed point.** Its relative change per tick, ‖s_t − s_{t−1}‖ / ‖s_{t−1}‖, falls to about 0.2% by tick 16 and stays there out to tick 96 (Figure 1b). The output stops changing while the state keeps moving, presumably in directions the coda ignores.
-- Three training changes, each aimed at a different cause, leave the plateau in place: per-tick modulation of the injected input (FiLM), multi-token prediction, and deeper training ticks (mean 32).
+- Three training changes, each aimed at a different cause, leave the plateau in place (Table F1): per-tick modulation of the injected input (FiLM), multi-token prediction, and deeper training ticks (mean 32).
 
 ![Figure 1](figures/fig1_fixed_point.png)
 
@@ -332,11 +382,11 @@ The collapse may be specific to our additive, normalized-state recurrence. We di
 
 Web-text loss is dominated by tokens that need no extra computation, so this plateau need not hold on reasoning tasks or at larger scale, where Huginn reports gains (Geiping et al., 2025).
 
-**Adaptive compute and calibration.** These are simulated from full passes. Every tick is run for every position, and an exit tick sets only which tick's readout a token uses. Later tokens still attend to every position's later-tick keys, so the savings are hypothetical.
+**Adaptive compute and calibration.** The exits below are simulated from full passes. Every tick is run for every position, and an exit tick sets only which tick's readout a token uses. Later tokens still attend to every position's later-tick keys, so the savings are hypothetical. **[Pending: real exits. One tick-synchronous pass freezes each position once it meets the exit criterion, so later positions read only states that were paid for, and a position's compute is its exit tick.]**
 - **Convergence exit** stops a token once its prediction changes little between ticks. It reaches the 16-tick loss at a mean of about 3.8 ticks, equally for Dans and every CTM variant.
 - **The CTM's certainty threshold** needs about 27 ticks to reach the same loss. On language modelling, certainty is not a usable stopping signal, for the CTM Transformer or for Dans.
 - **Calibration:** token-level expected calibration error (Guo et al., 2017) is 0.004–0.007 at 16 ticks for every model, including T8. It does not distinguish the models.
-- **Selective prediction** (`scripts/lm_selective.py`; rules fixed before scoring): how well a token's confidence separates right from wrong top-1 predictions, measured as AUROC (five seeds; T8x three).
+- **Selective prediction** (rules fixed before scoring): how well a token's confidence separates right from wrong top-1 predictions, measured as AUROC (five seeds; T8x three).
   - Max-probability AUROC is 0.8179 for Dans, 0.8179 for CTsq and 0.8176 for CTsqS. By the pre-registered rules, neither CTM arm differs from Dans (Holm p ≥ 0.2), and neither comes near the 0.005 margin.
   - The CTM's certainty (1 − normalized entropy) is a worse confidence signal than the maximum probability for every model: 0.798 against 0.818.
   - AUROC tracks model quality instead: T8 0.8162, T20 0.8182, T8x 0.8244 (T8 and T8x differ from Dans, two-sided p < 0.001).
@@ -345,25 +395,12 @@ Web-text loss is dominated by tokens that need no extra computation, so this pla
 
 ### 5.4 Thinking longer on algorithmic tasks
 
-**The CMM-style task grid from scratch** (Table 1; 5,000 updates, 3 seeds).
-- Dans extrapolates copy and sort to longer inputs better than both Transformers: copy OOD 10.4% against 4.5% for T8. T20 is no better than T8, so the gain comes from the recurrence.
+**The CMM-style task grid from scratch** (Table 2; 5,000 updates, 3 seeds; full results in Table E1, Appendix E).
+- Dans extrapolates copy and sort to longer inputs better than both Transformers (copy OOD 10.4% against 4.5% for T8). T20 is no better than T8, so the gain comes from the recurrence.
 - No CTM variant beats Dans on any OOD split.
-- No model learns associative recall in this budget, which is far smaller than the CMM's (about 200,000 updates on an easier task). Runs that do not bind score about 31%. That is above the 19–21% of guessing among the values present, because they partly solve small N: about 50% at N 2–4, about 20% at N ≥ 10.
+- No model learns associative recall in this budget, which is far smaller than the CMM's (about 200,000 updates on an easier task).
 
-**A serial parity solution, as a case study.** Of 72 recurrent runs in the grid, exactly one gained accuracy with more ticks, a CTsqS run. We reproduced it and analysed it.
-- **The ticks it needs grow with the input** (Figure 2): the first tick reaching 90% accuracy is 2, 6, 12, 17, 22, 28, 35, 42 and 55 ticks for 10–80 and 100 bits (90 bits was not measured).
-  - A linear fit with an intercept gives 0.59 ticks per bit.
-  - A quadratic term is significant (F = 41.4, p = 0.0007): the ticks needed per bit rise from about 0.45 at 10 bits to about 0.73 at 100.
-- **It reaches beyond the trained length.** On the 81–120-bit band it averages 90% at 64 ticks. On the quadratic curve, 64 ticks suffices up to about 110 bits, so the band average includes longer inputs it does not fully solve.
-- **It depends on the synchronization queries:** ablating them drops it to chance, while ablating the sink changes nothing.
-- **It is rare:** under the usual tick sampler it appears in 1 of 40 runs with synchronization queries and 0 of 30 without (p = 0.57). It is therefore not evidence for synchronization.
-  - More training ticks do not make it more common.
-  - A length curriculum makes training fit reliably, but produces fixed-reach solutions, which Dans finds as often.
-  - Three further training changes do not produce it either (0 of 10 runs each, for CTsq and for Dans): the progressive loss of Bansal et al. (2022), a monotone loss across ticks, and width 256.
-
-![Figure 2](figures/fig2_serial_parity.png)
-
-*Figure 2. The extrapolating CTsqS parity run (seed 1): the first tick at which accuracy on inputs of a given length reaches 90%, inside and beyond the trained range (shaded), with least-squares linear (with intercept) and quadratic fits. 90 bits was not measured. The evidence is behavioural; we have not probed whether the running parity is decodable at a matching tick.*
+**A serial parity solution.** Of 72 recurrent runs in the grid, one CTsqS run solved parity serially: the ticks it needs grow with the input length, and it extrapolates beyond the trained length at more ticks (Appendix E, Figure E1). It needs the synchronization queries. But it appears in 1 of 40 runs with synchronization queries and 0 of 30 without (p = 0.57), and no training change we tried made it common, so it is not evidence for synchronization.
 
 **Input-scaled ticks make extrapolation common, with or without the CTM.** As Fan et al. (2025) found for looped Transformers, extrapolation becomes common when training ticks grow with the input (⌈0.75 L⌉ + U{0..8}). Extrapolating seeds:
 
@@ -384,7 +421,7 @@ Web-text loss is dominated by tokens that need no extra computation, so this pla
 
 ### 5.5 Synchronization and key-value binding
 
-**The task.** The context holds N key-value pairs (64 keys, 16 values), followed by 4 queries. Models train on N 2–16 under a curriculum (Table 1; 10,000 updates) and are tested on N 17–32. The curriculum was chosen because it lets T8 learn the binding (90% within 3,000–4,000 updates); the uncurriculated task, even at 40,000 updates, leaves T8 at 31–40%.
+**The task.** The context holds N key-value pairs (64 keys, 16 values), followed by 4 queries. Models train on N 2–16 under a curriculum (Table 2; 10,000 updates) and are tested on N 17–32. The curriculum was chosen because it lets T8 learn the binding (90% within 3,000–4,000 updates); the uncurriculated task, even at 40,000 updates, leaves T8 at 31–40%.
 
 **Runs are all-or-nothing.** Each run either binds keys to values, reaching about 100% in distribution and 73–92% on N 17–32, or stays at about 31%. The primary measure is the number of runs that bind (query accuracy at least 90% in distribution).
 
@@ -395,7 +432,9 @@ Web-text loss is dominated by tokens that need no extra computation, so this pla
 
 Both models are at their tuned learning rates. CTsqS was tuned in the same grid (3e-4, 1e-3, 2e-3) as Dans and CTsq, and 1e-3 is best for both.
 
-**Controls** (pre-registered; seeds 5–24, paired with the runs above; Holm-adjusted one-sided Fisher tests; Figure 3a):
+**Synchronization queries without the sink.** Plain CTsq at the same rate (1e-3) bound in 6 of 10 runs on seeds 5–14, against Dans's 1 of 10. Its tuning rule picked 2e-3 by a tie-break, where it bound in only 2 of 10 (Appendix A). **[Pending: CTsq at 1e-3 rerun fresh on all of seeds 5–24, the sink-free cell of a 2 × 2 design with Dans, DansS and CTsqS (rule F1).]**
+
+**Controls** (pre-registered; seeds 5–24, paired with the runs above; Holm-adjusted one-sided Fisher tests; Figure 2a):
 
 | Cell | What it tests | Bound | Test | p (Holm) | Log-rank p |
 |---|---|---:|---|---:|---:|
@@ -405,48 +444,46 @@ Both models are at their tuned learning rates. CTsqS was tuned in the same grid 
 | DansT4 | Dans with a smaller tick sampler (mean 4, at most 16; evaluated at 4) | 5/20 | DansT4 > Dans | 0.20 | 0.20 |
 | Dans | – | 2/20 | – | – | – |
 | T8 | – | 19/20 | – | – | – |
+| CTsq | the synchronization query without the sink | [Pending] | CTsq > Dans (F1) | | |
+| CTsq0S | no accumulation over ticks: the previous tick's pair products alone | [Pending] | CTsqS > CTsq0S (A1) | | |
+| CTsqMS | a learned nonlinear feature in place of the products, accumulated | [Pending] | CTsqS > CTsqMS (A2) | | |
+| CTsqM0S | the same, not accumulated (an instantaneous query MLP) | [Pending] | CTsqS > CTsqM0S (A3) | | |
+| DansF | Dans with per-tick FiLM (a per-tick step embedding) | [Pending] | DansF > Dans (R1) | | |
+| DansT2 | Dans at a fixed 2 ticks | [Pending] | DansT2 > Dans (R2) | | |
+
+The second-review cells (from CTsq down) are one pre-registered family, Holm-adjusted over its six tests. The gain is attributed to temporal second-order synchronization only if A1, A2 and A3 all hold. If A1 fails, it belongs to the pair products, not their accumulation. A simple RDT fix closes the gap if R1 or R2 holds and CTsqS does not bind more reliably than that cell.
 
 - **The gain is not the sink.**
 - **It is not an extra query pathway, or tick history as such.** It requires the second-order (pairwise-product) statistic.
 - **It is not a handicapped baseline.** A sampler better suited to width 128 does not rescue Dans.
-- These were the decisive tests, and synchronization passes all three.
+- Synchronization passes these three tests. Whether the gain needs accumulation over ticks, or products specifically, is the second-review family above.
 - The plain Transformer still binds more often than CTsqS (19/20 against 15/20; two-sided p = 0.18).
 
-**The official CTM on the same task** (`scripts/reference_ctm.py`; rules fixed before its runs).
+**The official CTM on the same task** (rules fixed before its runs).
 - **Setup:**
   - the CTM from its authors' code (commit 4a6c9c3), sized to our models: 1.5–2.0M parameters, 32 ticks, d_model 512, 32 output and 32 action synchronization neurons, memory length 10, and deep neuron-level models;
   - it reads the whole input (answers removed) through its attention, predicts every answer at each tick as in its parity task, trains with its own loss, and is scored at its most certain tick;
   - same examples, curriculum, budget and evaluation draws as our models; a learning-rate grid (1e-4, 3e-4, 1e-3) on seeds 0–4, then the confirmatory seeds 5–24.
 - **It binds in 0 of 15 tuning runs and 0 of 20 confirmatory runs.** Its in-distribution query accuracy is 26% (OOD 14%), against CTsqS 15/20 (two-sided Fisher p < 0.001) and Dans 2/20 (p = 0.49).
-- **On the task grid** (3 seeds, 5,000 updates, sequence accuracy in distribution) it learns none of the tasks:
+- **Its readout differs from ours.** It reads the whole input and predicts every answer in parallel at each tick, while our models predict the next token under teacher forcing. Its result is therefore at our budget and with its own readout, not a matched comparison. It learns none of copy, sort or parity at our budgets either (Appendix H), although its code reproduces its published parity result with 200,000 updates. The merge loses no ability the CTM shows at our budgets; how the two compare with long training is not tested.
 
-| Task | Official CTM | Our models |
-|---|---:|---:|
-| Copy | 12% | 100% |
-| Sort | 0.1% | 98–100% |
-| Parity | 49% (chance) | 65–100% |
-
-- **What this shows:** at these budgets the CTM learns none of the four tasks, so the merge loses no ability the CTM shows here.
-- **The installation is sound.** Run with its authors' parity script and settings (75 ticks, d_model 1024, 200,000 updates), the same code reproduces the published result: test accuracy at the most certain tick is 100% for two of three seeds and 92.6% for the third, as the CTM paper reports two of three runs perfect. The pre-registered rule (at least 2 of 3 seeds at 99%) holds.
-- **What it does not show:** the CTM can learn parity given 200,000 updates, 40 times our parity budget. Its failures here are failures at our budgets, not evidence that it cannot learn these tasks.
-
-**Time to bind** (Figure 5). Runs bind at 3,000–5,000 updates or not at all (one Dans run bound at 9,000), so the fixed budget does not turn slow binders into failures. Log-rank tests on confirmatory seeds: CTsqS against Dans, p = 0.004 (seeds 5–14) and p = 0.001 (seeds 15–24).
+**Time to bind** (Figure 3). Runs bind at 3,000–5,000 updates or not at all (one Dans run bound at 9,000), so the fixed budget does not turn slow binders into failures. Log-rank tests on confirmatory seeds: CTsqS against Dans, p = 0.004 (seeds 5–14) and p = 0.001 (seeds 15–24).
 
 **What is gained is learning, not capacity.** Bound runs generalize to N 17–32 about equally whatever the model: mean OOD of bound runs is 79–88% per cell and phase. More ticks do nothing (64 against 16 ticks: within ±0.04 points).
 
-**How synchronization helps** (`scripts/recall_probes.py`; rules fixed before the runs). Synchronization accumulates over ticks within one position, so it cannot store key-value pairs across tokens; binding has to happen through attention. We retrained CTsqS and Dans on seeds 5–24 with weight snapshots. Every retrained run reproduced its original outcome (20 of 20 seeds for each model). At each query we measure the attention on the matching value minus the mean attention on the other values (the retrieval score: the best head over ticks and layers).
+**How synchronization helps** (rules fixed before the runs). Synchronization accumulates over ticks within one position, so it cannot store key-value pairs across tokens; binding has to happen through attention. We retrained CTsqS and Dans on seeds 5–24 with weight snapshots. Every retrained run reproduced its original outcome (20 of 20 seeds for each model). At each query we measure the attention on the matching value minus the mean attention on the other values (the retrieval score: the best head over ticks and layers).
 - **Binding is the formation of a retrieval head.** In bound runs of every cell, one head at the query puts most of its attention on the matching value (mean score 0.46–0.92 per cell at the final weights); in unbound runs no head does (0.01–0.03). The all-or-nothing outcomes have an all-or-nothing mechanism.
 - **The bound solution does not need synchronization (P1).** Removing the synchronization query at evaluation moves bound CTsqS runs from 100.0% to 99.2%. The query supplies about 40% of the matching value's logit advantage at the retrieval head, but the ordinary query alone suffices. Synchronization helps the model find the solution and is not part of it, which fits bound runs generalizing equally whatever the model.
 - **A small early difference (P2).** At update 1,000, while every run is still at chance, CTsqS's retrieval score is higher than Dans's (0.015 against 0.009; one-sided Mann–Whitney p = 0.004). Removing the synchronization query at evaluation narrows it (0.014 to 0.011). The pre-registered rule holds, but the difference is small, and it does not pick out the CTsqS runs that will bind (AUROC 0.32). It is a general tilt of CTsqS's attention towards the matching value, not an early sign of a particular run's success. Bound and unbound CTsqS runs separate from update 1,250, when the retrieval head starts to grow.
-- **Open:** the early snapshots exist only for CTsqS and Dans, so the tilt is not separated from the sink's effect, and what the second-order statistic adds over the first-order one during learning is not known.
+- **[Pending: the same snapshots for DansS, CTsq1S and every second-review cell, so the early tilt can be separated from the sink (CTsqS against DansS at update 1,000) and compared across the controls.]**
 
-![Figure 3](figures/fig3_binding.png)
+![Figure 2](figures/fig3_binding.png)
 
-*Figure 3. Share of runs that learn key-value binding (query accuracy at least 90% on N 2–16), confirmatory seeds only. (a) Width 128, seeds 5–24: CTsqS, Dans and T8 from the confirmation and replication phases, the controls from their pre-registered phase. (b) Width 256, test seeds 5–14, each model at its tuned rate.*
+*Figure 2. Share of runs that learn key-value binding (query accuracy at least 90% on N 2–16), confirmatory seeds only. (a) Width 128, seeds 5–24: CTsqS, Dans and T8 from the confirmation and replication phases, the controls from their pre-registered phase. (b) Width 256, test seeds 5–14, each model at its tuned rate.*
 
-![Figure 5](figures/fig5_time_to_bind.png)
+![Figure 3](figures/fig5_time_to_bind.png)
 
-*Figure 5. Share of runs bound by each update (checked every 1,000 updates), width 128, seeds 5–24.*
+*Figure 3. Share of runs bound by each update (checked every 1,000 updates), width 128, seeds 5–24.*
 
 **Where the benefit ends.**
 - **Width 256** (6.3–6.5M parameters; tuned; fresh seeds 5–14): CTsqS 9/10, Dans 6/10 (p = 0.15), so the rule does not hold. Dans binds 11 of 15 runs at this width over tuning and test seeds, against 2 of 20 at width 128.
@@ -454,7 +491,7 @@ Both models are at their tuned learning rates. CTsqS was tuned in the same grid 
   - both Dans and CTsqS reach 100% in distribution and 97–100% on N 17–32;
   - snapshots every 25 updates show recall emerging after 50–75 updates in both (Figure 4).
   - Both measures are at ceiling, and the replicates share two base checkpoints per model, so this shows only that pretraining supplies the binding. It does not test for a difference.
-- **A harder version in text** (`scripts/recall_interference.py`; rules fixed before the runs):
+- **A harder version in text** (rules fixed before the runs):
   - **The task:** up to 48 assignments in training and up to 96 out of distribution, over keys that are reassigned, so the query asks for a key's latest value and its earlier values are wrong answers in context.
   - **The replication:** each arm continues from its five independently pretrained 400M-token models, so its five runs share no base checkpoint.
   - **No arm is at ceiling** (OOD 87–96%), so the comparison is informative.
@@ -467,39 +504,21 @@ Both models are at their tuned learning rates. CTsqS was tuned in the same grid 
 
 *Figure 4. Recall accuracy on N 2–16 during continued pretraining of the 400M-token d704 models, scored every 25 updates (6.6M tokens), shown for the first 200 updates. Both models cross 80% after 50–75 updates, and every run stays at 99–100% from update 125 to the end of training (update 381).*
 
-### 5.6 Lifelong learning
-
-**Setup.** At width 128, four tasks are trained in turn: copy, reverse, sort and increment. Each has its own start token, so the task is always identifiable from the input. Each trains for 1,000 updates, over two cycles.
-
-**Without replay, every model forgets completely.** Each task falls from 97–100% to 0–1% after the next phase. Since the task cue is present, this is catastrophic forgetting, not correct behaviour for an ambiguous input.
-
-**With 1% replay** (the rate chosen by a pre-registered pilot to make forgetting partial), forgetting in points is (5 seeds, 1–5; mean [95% CI]):
-
-| Model | T8 | Dans | CTsqS | CTnlmA |
-|---|---:|---:|---:|---:|
-| Forgetting | 39.5 [36.8, 42.2] | 45.3 [40.7, 49.8] | 49.7 [33.8, 65.5] | 50.3 [31.3, 69.3] |
-
-**Rule outcomes.** The pre-registered rule: A forgets less than B if its mean is at least 10 points lower and lower on at least 4 of 5 paired seeds.
-- Neither CTM cell differs from Dans.
-- T8 forgets less than CTsqS and CTnlmA.
-
-The CTM mechanisms do not help here.
-
----
-
 ## 6. Discussion
 
-**What transfers.** The CTM's mechanisms can be merged into a Transformer exactly and cheaply, and the model relies on them. As merged, at 50M parameters and 400M tokens, they cost a tuned RDT 0.006–0.009 nats on language modelling, an amount inside our equivalence margin. They also leave unchanged the CTM properties we tested: certainty-based adaptive compute, calibration, selective prediction, and tick-scaling generalization.
+**What transfers.** The CTM's mechanisms can be merged into a Transformer exactly and cheaply, and the model relies on them. As merged, at 50M parameters and 400M tokens, they cost a tuned RDT 0.006–0.009 nats on language modelling, an amount inside our equivalence margin. They also leave unchanged the CTM properties we tested: certainty-based adaptive compute, calibration, selective prediction, and tick-scaling generalization. They do not help lifelong learning on interfering tasks either (Appendix G).
 
 **Recurrence and compute.** At this scale the RDT's advantage over the Transformer is in parameters, not compute. Spent on more tokens, Dans's training compute makes the same 8-layer Transformer 0.41 nats better. Spent on depth, its 4-tick compute buys a 20-layer Transformer that beats Dans at 4 ticks and that Dans does not overtake at any tick count we tried, with 2.5 times the parameters. The usual argument for recurrence is test-time scaling at fixed parameters (Geiping et al., 2025). On web text at our scale that does not pay beyond 8 ticks, so neither argument favours recurrence here.
 
 **Thinking longer.** On web text the output stops improving by about 8 ticks, although the state keeps moving. On controlled serial tasks, thinking longer pays when training ticks scale with the problem, for the RDT as much as for the CTM Transformer. This is the known behaviour of looped networks (Schwarzschild et al., 2021; Fan et al., 2025).
 
-**Where synchronization helps.** Our one robust advantage is in learning key-value binding at small width. Controls attribute it to the second-order synchronization statistic: not to the sink, not to the extra query pathway, and not to the baseline's sampler. The advantage is about finding the solution, not its quality. It shrinks with width and is absent once pretraining has formed in-context recall. A plain Transformer at the same width binds at least as reliably, so synchronization repairs a weakness of the small recurrent model rather than exceeding the Transformer. Probes show it acts during learning: bound models form the same kind of retrieval head with or without it, and no longer need it once bound.
+**Where synchronization helps.** Our one robust advantage is in learning key-value binding at small width. Controls show it is not the sink, not an extra first-order query pathway, and not the baseline's sampler. **[Pending: whether it needs accumulation over ticks or the pair products specifically.]** The advantage is about finding the solution, not its quality. It shrinks with width and is absent once pretraining has formed in-context recall. A plain Transformer at the same width binds at least as reliably, so synchronization repairs a weakness of the small recurrent model rather than exceeding the Transformer. Probes show it acts during learning: bound models form the same kind of retrieval head with or without it, and no longer need it once bound.
 
 **Limitations.**
-- **Scale:** our language models are 14M and 47M non-embedding parameters at about 8 tokens per parameter. Over that range the CTM arms' gap to Dans does not change detectably, while Dans's per-parameter lead over the Transformer grows with size (0.018 to 0.056). The CTM's benefits may need a scale we did not reach; a larger rung at the same standard was beyond our compute.
-- **The reference CTM.** At our budgets the official CTM learns none of our tasks, although the same code reproduces its published parity result with its own 200,000-update budget. The merge loses no ability the CTM shows at our budgets; how the two compare under long training is not tested. Our conclusions concern the mechanisms as merged: a pre-norm residual state, additive injection, 4-tick neuron histories of width 4, and AdamW.
+- **Scale and regime:** our language models are 14M and 47M non-embedding parameters at about 8 tokens per parameter, 2.5 times below the compute-optimal ratio. Over that range the CTM arms' gap to Dans does not change detectably, while Dans's per-parameter lead over the Transformer grows with size (0.018 to 0.056). We did not repeat the comparison at 1–2B tokens, which would take our two GPUs several weeks. The CTM's benefits, and recurrence's, may appear only with more data or more parameters.
+- **Data-constrained training:** recurrence is also motivated where data, not compute, is scarce (several epochs over fixed data). We did not test that regime. T67 (same tokens, Dans's FLOPs) is the closest comparison we make.
+- **Baselines:** we compare with Transformers and one tuned RDT. We did not compare with linear-attention or state-space layers (the closest relatives of a second-order running statistic) or with Universal Transformers with learned halting.
+- **The reference CTM.** At our budgets, and with its own parallel readout rather than teacher forcing, the official CTM learns none of our tasks, although the same code reproduces its published parity result with its own 200,000-update budget. How the two compare under long training is not tested. Our conclusions concern the mechanisms as merged: a pre-norm residual state, additive injection, 4-tick neuron histories of width 4, and AdamW.
 - **Initialization:** zero initialization keeps the models from relying on the mechanisms (warm-started CTnlm depends on its neuron-level models about 15 times more), but warm-starting changes the loss by at most 0.001 nats.
 - **Seeds:** five for the main language-model arms, three for T8x and two for the untuned screens, whose comparisons are untested.
 - **Training setup:** we used AdamW throughout, while Leon (2026) reports SGD for the biological mechanisms.
@@ -513,17 +532,8 @@ A Transformer can take on the Continuous Thought Machine's mechanisms in its own
 
 ---
 
-## Appendix A. Notes and corrections
+## Appendix A. Corrections and deviations
 
-**From the review.**
-- **Evaluation sets.** The first draft mixed three evaluation sets: 1,024, 128 and 64 windows. All language-model numbers now come from the 1,024-window set.
-- **"Fixed point."** The first draft inferred a fixed point from a flat loss. Measuring the state shows it keeps moving at about 0.2% per tick; the claim is now a loss plateau.
-- **The recall floor.** The first draft called about 32% "choosing among the values present". Guessing among them gives 19–21%; the excess comes from partly solving small N.
-- **Serial parity slope.** The first draft fitted through the origin (0.50 ticks per bit). The curve is not linear; we now report fits with an intercept and a quadratic term.
-- **The CMM budget.** The first draft called our 5,000-update recall grid "the CMM budget". The CMM's recall is a different task, trained about 40 times longer.
-- **Headline statistics.** The first draft's headline recall count (19/25 against 4/25) included the exploratory seeds. Only confirmatory seeds are now reported.
-
-**From the study.**
 - **Mixed-loss comparison (CTsqL pilots).** A pilot rule compared logged losses that included CTM loss terms against a final-tick-only loss. We report the like-for-like final-tick comparison alongside the rule's outcome.
 - **Relative efficiency (exit calibration).** A rule measured tick efficiency relative to each model's own 16-tick loss. CTsqLD passed it only because its loss was 0.27 nats worse. We do not report this as an advantage.
 - **Label leak (per-token budgets).** Budgets ranked by each token's own cross-entropy leaked the target, and CTsq learned to exploit it:
@@ -566,72 +576,143 @@ A Transformer can take on the Continuous Thought Machine's mechanisms in its own
 | Algorithmic | Reference CTM, copy, sort, parity | None learned at 5,000 updates |
 | Algorithmic | Reference CTM, published parity result (official script, 200,000 updates) | Reproduced: 2 of 3 seeds at 100% (third 92.6%) |
 | Lifelong | Without and with replay | No CTM win |
+| LM | CTnlm: lr grid and five seeds; CTnlm16 (second review) | [Pending] |
+| LM | T67, Dans's training FLOPs on the same tokens (second review) | [Pending] |
+| LM | CTM loss with truncated backpropagation: pilots, then two seeds (second review) | [Pending] |
+| LM | LAMBADA and BLiMP (second review) | [Pending] |
+| LM | Real early exit (second review) | [Pending] |
+| Recall | Phase 8: CTsq without sink; no accumulation; learned query feature; DansF, DansT2 (second review) | [Pending] |
 
-## Appendix C. Pre-registration commits
+## Appendix C. Pre-registration
 
-Each test's rules were written into its script's docstring. The table gives the commit that added them and the start of the test's first run, both in UTC.
-- **Commit times** are from git.
-- **Run starts:** a training run's start is its recorded creation time; a controlled-task run's is its result file's modification time minus its recorded duration. For the two evaluation-only tests, which score existing checkpoints, it is the time the first result was written.
-- **The check:** `scripts/appendix_c.py` recomputes the table.
+Each test's rules (decision rule, thresholds, seeds) were written into its script's documentation and committed to version control before its results existed. A script recomputes, from git and the run records, the commit time of each test's rules and the start of its first run; the full table, one row per test, is in the supplementary material, with an anonymized copy of the repository.
 
-| Family | Test | Script | Rules commit | Rules committed | First run | Rules first |
-|---|---|---|---|---|---|---|
-| LM | CTfull against Dans | `ctm_transformer_study` | 7ac8c81 | 2026-10-14 04:51 | 2026-10-14 05:06 | yes |
-| LM | Ablations CTsq, CTnlm, CTso | `ctm_transformer_study` | 1e23a79 | 2026-10-15 13:58 | 2026-10-15 13:53 | **no** (see below) |
-| LM | Dans and the Transformers (recipe study) | `rdt_recipe` | e4ee3d1 | 2026-10-08 17:58 | 2026-10-08 19:29 | yes |
-| LM | CTsqS; CTM loss (CTsqL) | `ctm_transformer_study` | 20ff8ad | 2026-10-18 03:54 | 2026-10-19 06:16 | yes |
-| LM | CTM loss fixes (pilots, CTsqLD) | `ctm_transformer_study` | 97fa41c | 2026-10-21 08:30 | 2026-10-21 08:25 | **no** (see below) |
-| LM | Homeostasis (CTsqH) | `ctm_transformer_study` | 99615ef | 2026-10-27 01:31 | 2026-10-27 05:26 | yes |
-| LM | Learning-rate grid | `lm_revision` | a69600e | 2026-11-20 09:30 | 2026-11-20 18:00 | yes |
-| LM | Five seeds, TOST; T8x; T20 | `lm_revision` | a69600e | 2026-11-20 09:30 | 2026-11-22 17:23 | yes |
-| LM | Adaptive compute, calibration (ECE) | `exit_calibration` | 8f6046c | 2026-10-31 01:48 | 2026-10-31 01:50 | yes |
-| LM | Per-token budgets (label-ranked) | `per_token_pilot` | 8a6dd5b | 2026-11-02 11:20 | 2026-11-02 11:20 | yes |
-| LM | Per-token budgets (label-free) | `per_token_pilot` | 61fd643 | 2026-11-03 15:31 | 2026-11-03 15:31 | yes |
-| LM | Tick contribution (FiLM, MTP, deeper ticks) | `tick_contribution` | f0cdb04 | 2026-11-04 19:06 | 2026-11-04 22:26 | yes |
-| LM | Selective prediction (AUROC) | `lm_selective` | c3fc890 | 2026-11-29 07:53 | 2026-11-29 07:55 | yes |
-| Algorithmic | CMM-style task grid | `cmm_tasks` | bd02c7d | 2026-10-25 02:40 | 2026-10-25 02:39 | **no** (see below) |
-| Algorithmic | Parity: base cells | `parity_ticks` | e8a93e3 | 2026-10-25 19:18 | 2026-10-25 19:16 | **no** (see below) |
-| Algorithmic | Parity: mean-32 ticks | `parity_ticks` | 53d6471 | 2026-10-26 09:28 | 2026-10-26 09:28 | yes |
-| Algorithmic | Parity: length curriculum | `parity_ticks` | f3018f3 | 2026-10-26 19:29 | 2026-10-26 19:30 | yes |
-| Algorithmic | Parity: Leon mechanisms | `parity_ticks` | 0a115bf | 2026-10-27 01:28 | 2026-10-27 01:29 | yes |
-| Algorithmic | Parity: progressive, monotone, length-scaled, width 256 | `parity_ticks` | 21c2b93 | 2026-10-31 01:58 | 2026-10-31 01:58 | yes |
-| Algorithmic | Parity: width 256, lower lr | `parity_ticks` | c902230 | 2026-10-31 14:05 | 2026-10-31 15:26 | yes |
-| Algorithmic | Parity: length-scaled ticks + curriculum | `parity_ticks` | b7a461a | 2026-11-01 03:56 | 2026-11-01 03:56 | yes |
-| Algorithmic | Parity: neuron-level activation | `parity_ticks` | 3e6b324 | 2026-11-04 08:19 | 2026-11-04 17:00 | yes |
-| Algorithmic | Parity: larger neuron-level models | `parity_ticks` | 249d32b | 2026-11-08 15:02 | 2026-11-08 15:02 | yes |
-| Algorithmic | Parity inside text | `parity_in_text` | 291a65a | 2026-11-01 04:05 | 2026-11-01 04:07 | yes |
-| Algorithmic | Reasoning in text | `reasoning_in_text` | f0cdb04 | 2026-11-04 19:06 | 2026-11-05 09:29 | yes |
-| Algorithmic | Reasoning in text, addition reliability | `addition_reliability` | 77f02fb | 2026-11-06 17:17 | 2026-11-06 17:17 | yes |
-| Algorithmic | Reasoning mix | `reasoning_mix` | 137e147 | 2026-11-06 17:32 | 2026-11-07 15:58 | yes |
-| Recall | Phase 1, recipe screen | `recall_memory` | 132576a | 2026-11-10 19:04 | 2026-11-10 19:04 | yes |
-| Recall | Phase 2, comparison | `recall_memory` | 132576a | 2026-11-10 19:04 | 2026-11-10 20:40 | yes |
-| Recall | Phase 3, confirmation (seeds 5-14) | `recall_memory` | 64e500f | 2026-11-11 12:40 | 2026-11-11 12:40 | yes |
-| Recall | Phase 4, learning-rate check | `recall_memory` | 8332dc8 | 2026-11-15 07:18 | 2026-11-15 07:18 | yes |
-| Recall | Phase 5, replication (seeds 15-24) | `recall_memory` | 6a8b61a | 2026-11-16 06:39 | 2026-11-16 06:40 | yes |
-| Recall | Phase 6, width 256 | `recall_memory` | 7c95a32 | 2026-11-18 04:38 | 2026-11-18 04:38 | yes |
-| Recall | Phase 7, controls | `recall_memory` | 716a1cb | 2026-11-20 09:22 | 2026-11-20 09:23 | yes |
-| Recall | Recall in text | `recall_in_text` | b41f8fb | 2026-11-16 17:07 | 2026-11-16 17:07 | yes |
-| Recall | Recall emergence | `recall_speed` | 47372da | 2026-11-17 05:18 | 2026-11-17 05:19 | yes |
-| Recall | Two-hop, screen | `twohop_memory` | a6156af | 2026-11-18 20:22 | 2026-11-18 20:22 | yes |
-| Recall | Two-hop, recurrent screen | `twohop_memory` | 449860b | 2026-11-18 21:56 | 2026-11-18 21:56 | yes |
-| Recall | Reference CTM (R1-R3) | `reference_ctm` | 6e3430e | 2026-11-23 03:34 | 2026-11-23 03:34 | yes |
-| Recall | Probes | `recall_probes` | cec4034 | 2026-11-27 12:47 | 2026-11-27 12:48 | yes |
-| Lifelong | Pilot (no replay) | `lifelong` | 74c15bb | 2026-11-17 21:27 | 2026-11-17 21:27 | yes |
-| Lifelong | Main stream | `lifelong` | 8acf900 | 2026-11-17 22:29 | 2026-11-17 22:30 | yes |
-| Lifelong | Replay (pilot and main) | `lifelong` | 5941904 | 2026-11-18 21:54 | 2026-11-18 21:54 | yes |
-
-**Four tests whose rules were committed after their first run started**, all by 1–5 minutes, and all before any result existed:
-- **LM ablations** (CTsq, CTnlm, CTso): rules 13:58, launch 13:53 (2026-10-15); first result 15 hours later.
-- **CTM loss fixes** (pilots): rules 08:30, launch 08:25 (2026-10-21); the pilots were then about 4 of 200 steps in, and the rule judges steps 191–200. The second pilots and CTsqLD were launched under this rule, which was already committed.
-- **CMM-style task grid:** rules 02:40, launch 02:39 (2026-10-25); first result 02:49.
-- **Parity, base cells:** rules 19:18, launch 19:16 (2026-10-25); first result 20:51.
+**Four tests' rules were committed after their first run started**, all by 1–5 minutes, and all before any result existed:
+- LM ablations (CTsq, CTnlm, CTso): rules 5 minutes after launch; first result 15 hours later.
+- CTM loss fixes (pilots): rules 5 minutes after launch, about 4 of 200 updates in; the rule judges updates 191–200.
+- CMM-style task grid: rules 1 minute after launch; first result 9 minutes after the rules.
+- Parity, base cells: rules 2 minutes after launch; first result 93 minutes later.
 
 **Runs reused under later rules.** Some tests reuse earlier runs whose results were known when their rules were written:
-- **The language-model revision** (`lm_revision`, rules 2026-11-20) reuses 16 runs from 2026-10-09 to 2026-10-19: the earlier learning-rate grid (1e-3, 2e-3, 4e-3 for Dans and CTsq; 2e-3 and 4e-3 for T8; 1e-3, 2e-3 and 4e-3 for T20) and seeds 1234 and 2 of Dans, CTsq, CTsqS and T8 at 2e-3.
-  - Its default, keeping 2e-3 unless another rate is lower by at least 0.005, was set knowing that 2e-3 was best in the earlier grid.
-  - The new grid points (1.4e-3, 2.8e-3), seeds 3–5, T20's seeds 2–5 and T8x are fresh.
-- **The recall controls** (phase 7) are compared with the CTsqS, Dans and T8 runs of phases 3 and 5 on the same seeds, whose outcomes were known; the control cells themselves are fresh.
-- **The probes** retrain those seeds and reproduce every outcome.
+- **The language-model revision** reuses 16 runs: the earlier learning-rate grid (1e-3, 2e-3, 4e-3 for Dans and CTsq; 2e-3 and 4e-3 for T8; 1e-3, 2e-3 and 4e-3 for T20) and seeds 1234 and 2 of Dans, CTsq, CTsqS and T8 at 2e-3. Its default, keeping 2e-3 unless another rate is lower by at least 0.005, was set knowing that 2e-3 was best in the earlier grid. The new grid points, seeds 3–5, T20's seeds 2–5 and T8x are fresh; §5.1 reports the comparison on seeds 3–5 alone.
+- **The CTnlm study** (second review) reuses CTnlm's two runs at 2e-3; its rate rule has no default.
+- **The recall controls** (phases 7 and 8) are compared with the CTsqS, Dans and T8 runs of phases 3 and 5 on the same seeds, whose outcomes were known; the control cells are fresh. The probes retrain those seeds and reproduce every outcome.
+
+## Appendix D. The RDT recipe study
+
+Every recipe ran at 400M tokens with its one-tick twin. A recipe was adopted if its randomized-depth loss (evaluated at 16 ticks) was below the earlier RDT's 3.783 and at least 0.04 below its own one-tick twin.
+
+*Table D1. Recipes tried for the reference RDT (held-out loss; one seed unless stated).*
+
+| Recipe | Changes | Randomized depth | One tick | Adopted |
+|---|---|---:|---:|---|
+| Earlier RDT | sandwich norm in every block, unit-scale embeddings, concatenation adapter | 3.783 | 3.828 | – |
+| B | pre-norm prelude and coda, sandwich norm in the core, zero state | collapsed | collapsed | no (design error) |
+| C | pre-norm; RMSNorm on the injected input and the core exit; random state (Huginn) | 4.078 | 4.464 | no |
+| E | C with a zero state | – | 5.353 | no |
+| D | pre-norm, zero state, concatenation adapter, shared coda norm | – | 4.123 | no |
+| Dan | additive injection, no coda norm (one tick = T8) | 3.617 | 3.618 | no |
+| **Dans** | Dan + RMSNorm on the recurrent state | **3.569** | 3.618 | **yes** |
+| DansC | Dans + state carry | 3.567 | – | no (not 0.02 better) |
+| DansN | Dans + neuron-level models | 3.574 | – | no |
+
+At 100M tokens, the shared coda norm cost about 0.59 nats and the concatenation adapter about 0.27 at one tick, roughly additively: every norm on the main path between the embeddings and the output hurt at this scale. Huginn's sandwich norm was introduced for stability at 3.5B parameters; Huginn also truncates backpropagation to the last 8 iterations. We train through every tick (§3.1); §5.2 tests truncation with the CTM loss.
+
+## Appendix E. Algorithmic tasks
+
+*Table E1. The CMM-style task grid trained from scratch: sequence accuracy (%), mean of 3 seeds, 5,000 updates (16 ticks for recurrent models).*
+
+| Task, split | T8 | T20 | Dans | CTsq | CTnlm | CTso | CTfull | CTsqS |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Copy, ID | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 |
+| Copy, OOD | 4.5 | 0.8 | 10.4 | 10.4 | 11.0 | 11.8 | 9.6 | 9.0 |
+| Recall, ID | 2.3 | 2.2 | 2.5 | 2.3 | 2.1 | 2.5 | 2.5 | 2.3 |
+| Recall, OOD | 0.1 | 0.2 | 0.1 | 0.1 | 0.0 | 0.0 | 0.1 | 0.0 |
+| Sort, ID | 99.3 | 97.6 | 99.5 | 99.8 | 99.3 | 99.5 | 99.6 | 99.6 |
+| Sort, OOD | 2.2 | 4.1 | 8.7 | 9.1 | 7.9 | 9.0 | 9.5 | 8.7 |
+| Parity, ID | 85.0 | 99.7 | 74.5 | 79.7 | 85.2 | 65.4 | 68.6 | 89.1 |
+| Parity, OOD | 51.1 | 60.3 | 49.9 | 46.7 | 52.5 | 47.4 | 51.5 | 49.9 |
+
+Recall is scored here per sequence (every query right), so its numbers are far below the per-query accuracy of §5.5. By the pre-registered rules, Dans beats T8 on copy and sort OOD; T8, CTsq and CTsqS beat Dans on parity ID; Dans beats CTfull on parity ID. More ticks (32, 64) change OOD accuracy by under 0.3 points for every model, except the one serial CTsqS parity run (parity OOD 49.9, 61.5, 64.5 at 16, 32, 64 ticks).
+
+**The serial parity solution.** Of 72 recurrent runs in the grid, exactly one gained accuracy with more ticks, a CTsqS run. We reproduced it and analysed it.
+- **The ticks it needs grow with the input** (Figure E1): the first tick reaching 90% accuracy is 2, 6, 12, 17, 22, 28, 35, 42 and 55 ticks for 10–80 and 100 bits (90 bits was not measured).
+  - A linear fit with an intercept gives 0.59 ticks per bit.
+  - A quadratic term is significant (F = 41.4, p = 0.0007): the ticks needed per bit rise from about 0.45 at 10 bits to about 0.73 at 100.
+- **It reaches beyond the trained length.** On the 81–120-bit band it averages 90% at 64 ticks. On the quadratic curve, 64 ticks suffices up to about 110 bits, so the band average includes longer inputs it does not fully solve.
+- **It depends on the synchronization queries:** ablating them drops it to chance, while ablating the sink changes nothing.
+- **It is rare:** under the usual tick sampler it appears in 1 of 40 runs with synchronization queries and 0 of 30 without (p = 0.57). It is therefore not evidence for synchronization.
+  - More training ticks do not make it more common.
+  - A length curriculum makes training fit reliably, but produces fixed-reach solutions, which Dans finds as often.
+  - Three further training changes do not produce it either (0 of 10 runs each, for CTsq and for Dans): the progressive loss of Bansal et al. (2022), a monotone loss across ticks, and width 256.
+
+![Figure E1](figures/fig2_serial_parity.png)
+
+*Figure E1. The extrapolating CTsqS parity run (seed 1): the first tick at which accuracy on inputs of a given length reaches 90%, inside and beyond the trained range (shaded), with least-squares linear (with intercept) and quadratic fits. 90 bits was not measured. The evidence is behavioural; we have not probed whether the running parity is decodable at a matching tick.*
+
+## Appendix F. Language-model tables
+
+*Table F1. Can ticks beyond 8 contribute? Three training changes, 100M-token screen, held-out loss by evaluation ticks (one seed).*
+
+| Arm | 1 | 4 | 8 | 16 | 96 | Reference at 16 | Passes |
+|---|---:|---:|---:|---:|---:|---:|---|
+| Dans + FiLM per tick | 4.777 | 4.745 | 4.744 | 4.744 | 4.744 | 4.747 | no |
+| CTsq + FiLM per tick | 4.821 | 4.742 | 4.741 | 4.741 | 4.741 | 4.731 | no |
+| Dans + multi-token prediction | 4.842 | 4.817 | 4.817 | 4.817 | 4.817 | 4.747 | no |
+| CTsq + multi-token prediction | 4.871 | 4.811 | 4.811 | 4.811 | 4.811 | 4.731 | no |
+| Dans, mean 32 training ticks | 4.815 | 4.787 | 4.786 | 4.786 | 4.786 | 4.747 | no |
+| CTsq, mean 32 training ticks | 4.826 | 4.762 | 4.761 | 4.761 | 4.761 | 4.731 | no |
+
+A change passes if ticks beyond 8 lower its loss and it is not worse than its reference. In every arm the loss is flat from 8 ticks.
+
+*Table F2. Held-out loss by token category (two-seed means at 2e-3; T20 one seed).*
+
+| Category | T8 | T20 | Dans | CTsq | CTsqS | CTnlm | CTso | CTfull |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| All tokens | 3.630 | 3.562 | 3.575 | 3.583 | 3.587 | 3.572 | 3.577 | 3.590 |
+| Repeated (copyable) | 1.441 | 1.395 | 1.414 | 1.414 | 1.416 | 1.409 | 1.417 | 1.426 |
+| Novel | 5.139 | 5.061 | 5.076 | 5.083 | 5.093 | 5.071 | 5.076 | 5.089 |
+| Distance 1–32 | 1.065 | 1.032 | 1.043 | 1.041 | 1.038 | 1.040 | 1.043 | 1.045 |
+| Distance 129–512 | 1.782 | 1.727 | 1.754 | 1.754 | 1.764 | 1.746 | 1.758 | 1.770 |
+| Distance 513–1023 | 2.386 | 2.302 | 2.342 | 2.348 | 2.349 | 2.335 | 2.343 | 2.368 |
+| Position 0–63 | 4.042 | 3.987 | 3.996 | 4.010 | 4.007 | 3.999 | 4.005 | 4.008 |
+| Position 512–1023 | 3.582 | 3.514 | 3.526 | 3.534 | 3.538 | 3.523 | 3.529 | 3.542 |
+
+"Repeated" tokens occurred earlier in the window; distance is to the previous occurrence. By the pre-registered rule, neither CTsq nor CTsqS differs from Dans in any category; T8 is worse in every category.
+
+## Appendix G. Lifelong learning
+
+**Setup.** At width 128, four tasks are trained in turn: copy, reverse, sort and increment. Each has its own start token, so the task is always identifiable from the input. Each trains for 1,000 updates, over two cycles.
+
+**Without replay, every model forgets completely.** Each task falls from 97–100% to 0–1% after the next phase. Since the task cue is present, this is catastrophic forgetting, not correct behaviour for an ambiguous input.
+
+**With 1% replay** (the rate chosen by a pre-registered pilot to make forgetting partial), forgetting in points is (5 seeds, 1–5; mean [95% CI]):
+
+| Model | T8 | Dans | CTsqS | CTnlmA |
+|---|---:|---:|---:|---:|
+| Forgetting | 39.5 [36.8, 42.2] | 45.3 [40.7, 49.8] | 49.7 [33.8, 65.5] | 50.3 [31.3, 69.3] |
+
+**Rule outcomes.** The pre-registered rule: A forgets less than B if its mean is at least 10 points lower and lower on at least 4 of 5 paired seeds.
+- Neither CTM cell differs from Dans.
+- T8 forgets less than CTsqS and CTnlmA.
+
+The CTM mechanisms do not help here.
+
+## Appendix H. The official CTM on our tasks
+
+The official CTM reads the whole input (answers removed) and predicts every answer in parallel at each tick, trained with its own loss and scored at its most certain tick. Our models predict the next token under teacher forcing. The comparison is at our budgets and with each model's own readout, so it is not matched.
+
+- **On the task grid** (3 seeds, 5,000 updates, sequence accuracy in distribution) it learns none of the tasks:
+
+| Task | Official CTM | Our models |
+|---|---:|---:|
+| Copy | 12% | 100% |
+| Sort | 0.1% | 98–100% |
+| Parity | 49% (chance) | 65–100% |
+
+- **What this shows:** at these budgets the CTM learns none of the four tasks, so the merge loses no ability the CTM shows here.
+- **The installation is sound.** Run with its authors' parity script and settings (75 ticks, d_model 1024, 200,000 updates), the same code reproduces the published result: test accuracy at the most certain tick is 100% for two of three seeds and 92.6% for the third, as the CTM paper reports two of three runs perfect. The pre-registered rule (at least 2 of 3 seeds at 99%) holds.
+- **What it does not show:** the CTM can learn parity given 200,000 updates, 40 times our parity budget. Its failures here are failures at our budgets, not evidence that it cannot learn these tasks.
 
 ## References
 
