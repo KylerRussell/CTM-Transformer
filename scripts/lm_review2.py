@@ -185,13 +185,58 @@ def worker(gpu):
         if code!=0:(d/'failed').write_text(f'exit {code}\n');return
 
 
+def summarize():
+    """The rules in the docstring. Dans: lm_revision's five seeds at 2e-3."""
+    from scipy import stats
+    import scripts.lm_revision as LR
+    mean=lambda v:sum(v)/len(v)
+    dans=[LR.loss(LR.directory('Dans',2e-3,s)) for s in SEEDS]
+    def welch(a,b,level=0.90):
+        d=mean(a)-mean(b);va,vb=stats.tvar(a)/len(a),stats.tvar(b)/len(b);se=(va+vb)**0.5
+        df=(va+vb)**2/(va**2/(len(a)-1)+vb**2/(len(b)-1));h=se*stats.t.ppf(0.5+level/2,df);return d,d-h,d+h,se,df
+    def paired(a,b,idx):
+        d=[a[i]-b[i] for i in idx];m=mean(d);se=stats.tstd(d)/len(d)**0.5;return m,stats.t.sf(m/se,len(d)-1) if se>0 else float('nan')
+    L=['# Second-review language-model runs','','Protocol and rules: `scripts/lm_review2.py`. Held-out loss, 1,024 windows, 16 ticks (Transformers one pass).','']
+    L+=['## CTM loss with truncated backpropagation: pilots','','| Pilot | Train loss, updates 191-200 | Max gradient norm after 100 | Passes |','|---|---:|---:|---|']
+    for a in PILOTS:
+        o=pilot_outcome(a);L.append(f'| {a} | '+(f'{o[1]:.3f} | {o[2]:.2f} | {"yes" if o[0] else "no"} |' if o else 'running | | |'))
+    full=ctm_loss_arm()
+    if full:
+        v=[loss(directory(full,2e-3,s)) for s in (1234,2)]
+        L.append(f"- Selected for 400M tokens: {full}; held-out loss {', '.join(f'{x:.4f}' if x else 'running' for x in v)}")
+    elif all(pilot_outcome(a) for a in PILOTS):L.append('- No pilot passes: truncation does not stabilize the CTM loss as merged here.')
+    for arm,label in (('CTnlm','neuron-level models'),('T67','67-layer Transformer, Dans\'s training FLOPs')):
+        rates=[lr for lr in LADDER if lr in GRID[arm] or directory(arm,lr,1234).exists()];sel,_=choose(arm)
+        L+=['',f'## {arm} ({label})','','| lr | '+' | '.join(f'{lr:g}' for lr in rates)+' | Selected |','|---|'+'---:|'*len(rates)+'---|']
+        L.append('| seed 1234 | '+' | '.join(f'{v:.4f}' if (v:=loss(directory(arm,lr,1234))) else '-' for lr in rates)+f" | {f'{sel:g}' if sel else 'pending'} |")
+        if not sel:continue
+        v=[loss(directory(arm,sel,s)) for s in SEEDS]
+        L.append(f"- Seeds: {', '.join(f'{x:.4f}' if x else '-' for x in v)}")
+        if None in v:continue
+        d,lo,hi,se,df=welch(v,dans);lo95,hi95=welch(v,dans,0.95)[1:3]
+        worse=stats.t.sf(d/se,df);beats=stats.t.cdf((d+0.02)/se,df);other=stats.t.sf((d-0.02)/se,df)
+        if arm=='CTnlm':
+            verdict='beats Dans' if beats<0.05 else 'worse than Dans' if worse<0.05 else 'equivalent to Dans' if -0.02<lo and hi<0.02 else 'inconclusive at this power'
+        else:
+            verdict='Dans beats T67' if other<0.05 else 'T67 beats Dans' if beats<0.05 else 'equivalent' if -0.02<lo and hi<0.02 else 'inconclusive'
+        pm,pp=paired(v,dans,range(5));fm,fpv=paired(v,dans,range(2,5))
+        L+=[f'- **{arm} against Dans:** {verdict} (mean {mean(v):.4f} vs {mean(dans):.4f}; difference {d:+.4f}, 90% CI {lo:+.4f} to {hi:+.4f}, 95% CI {lo95:+.4f} to {hi95:+.4f})',
+            f'- Reported: paired difference {pm:+.4f} (one-sided p higher {pp:.3f}); seeds 3-5 alone {fm:+.4f} (p {fpv:.3f})']
+        if arm=='CTnlm':
+            v16=[loss(directory('CTnlm16',sel,s)) for s in SEEDS[:2]]
+            L.append(f"- Reported, CTnlm16: {', '.join(f'{x:.4f}' if x else 'running' for x in v16)} (CTnlm on the same seeds: {v[0]:.4f}, {v[1]:.4f})")
+        else:
+            t20=[LR.loss(LR.directory('T20',2e-3,s)) for s in SEEDS];d2=welch(v,t20,0.95);L.append(f'- Reported, T67 minus T20: {d2[0]:+.4f} (95% CI {d2[1]:+.4f} to {d2[2]:+.4f})')
+    OUT.mkdir(parents=True,exist_ok=True);(OUT/'LM_REVIEW2.md').write_text('\n'.join(L)+'\n');print('\n'.join(L))
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--gpu',type=int,default=0)
     g=p.add_mutually_exclusive_group(required=True);g.add_argument('--queue',action='store_true');g.add_argument('--plan',action='store_true');g.add_argument('--summarize',action='store_true')
     a=p.parse_args()
     if a.plan:print('\n'.join(f'{j[0]} {run_dir(j).name}' for j in plan()))
     elif a.queue:worker(a.gpu)
-    else:raise SystemExit('summary: written once the runs exist')
+    else:summarize()
 
 
 if __name__=='__main__':main()
