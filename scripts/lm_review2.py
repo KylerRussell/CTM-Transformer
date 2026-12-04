@@ -16,9 +16,10 @@ Study N, neuron-level models (concern 2: "the best CTM variant was never tuned o
 - Rules (lm_revision's, unchanged: Welch tests on per-seed losses, margin 0.02): CTnlm is equivalent to Dans if the 90%
   interval of the difference lies inside (-0.02, +0.02); worse if higher with one-sided p < 0.05; beats Dans if at
   least 0.02 lower with one-sided p < 0.05. One test, so no Holm adjustment.
-- Arm CTnlm16 (history M = 16; micro-batch set by its own memory test), at CTnlm's selected rate, seeds 1234, 2, 3,
-  reported against Dans and CTnlm. If its three-seed mean is at least 0.005 below CTnlm's, it is extended to seeds 4
-  and 5 and tested against Dans under the same rules.
+- Arm CTnlm16 (history M = 16), at CTnlm's selected rate, seeds 1234 and 2, reported against Dans and CTnlm. If its
+  two-seed mean is at least 0.005 below CTnlm's on the same seeds, it is extended to seeds 3-5 and tested against Dans
+  under the same rules. (Amended before any run, 2026-12-04: three seeds became two. Its memory test at 48 ticks needs
+  micro-batches of 8 at every depth, peak 18.65 GiB, which makes a run about 78 GPU-hours.)
 - Reported: the cost of removing the neuron-level models at evaluation, for every CTnlm and CTnlm16 run.
 
 Study L, the CTM loss with truncated backpropagation (concern 2: "standard recurrent stabilizers were never tried").
@@ -64,8 +65,9 @@ GRID={'CTnlm':(1.4e-3,2e-3,2.8e-3),'T67':(1e-3,1.4e-3,2e-3)}
 OLD={('CTnlm',2e-3,1234):'research/runs/ctm_transformer/CTnlm_lr0.002',('CTnlm',2e-3,2):'research/runs/ctm_transformer/CTnlm_lr0.002_s2'}
 PILOTS={'CTsqLT8':(['sync_query','ctm_loss'],8),'CTsqLT4':(['sync_query','ctm_loss'],4),'CTsqLFT8':(['sync_query','ctm_loss','final_tick_loss'],8)}
 PILOT_STEPS=200
-NEED_GIB={'CTnlm':21.5,'CTnlm16':21.5,'T67':20.0,'CTsqL':20.0}  # peak at 48 ticks plus 2 GiB (set by the memory test below)
-MICRO_16=[[28,8]]  # CTnlm16's micro-batch by depth (set by the memory test below)
+NEED_GIB={'CTnlm':21.5,'CTnlm16':21.0,'T67':14.0,'CTsqL':20.0}  # peak plus 2 GiB (memory tests 2026-12-04: CTnlm 18.98 at 28 ticks, CTnlm16 18.65 at 48, T67 11.3)
+FLOOR_GIB=21.0  # and never beside more than ~2 GiB of other work: recall workers grow as their curriculum lengthens
+MICRO_16=[[0,8]]  # CTnlm16: micro-batch 8 at every depth (16 up to 24 ticks ran out of memory)
 PRIORITY={'pilot':0,'gridA':1,'full':2,'edge':3,'seed':4}
 
 
@@ -129,9 +131,9 @@ def plan():
         if lr:jobs+=[(PRIORITY['seed'],arm,lr,s,False) for s in SEEDS]
     lr,_=choose('CTnlm')
     if lr:
-        jobs+=[(PRIORITY['seed'],'CTnlm16',lr,s,False) for s in SEEDS[:3]]
-        v=[loss(directory('CTnlm16',lr,s)) for s in SEEDS[:3]];c=[loss(directory('CTnlm',lr,s)) for s in SEEDS[:3]]
-        if None not in v and None not in c and sum(v)/3<=sum(c)/3-0.005:jobs+=[(PRIORITY['seed'],'CTnlm16',lr,s,False) for s in SEEDS[3:]]
+        jobs+=[(PRIORITY['seed'],'CTnlm16',lr,s,False) for s in SEEDS[:2]]
+        v=[loss(directory('CTnlm16',lr,s)) for s in SEEDS[:2]];c=[loss(directory('CTnlm',lr,s)) for s in SEEDS[:2]]
+        if None not in v and None not in c and sum(v)/2<=sum(c)/2-0.005:jobs+=[(PRIORITY['seed'],'CTnlm16',lr,s,False) for s in SEEDS[2:]]
     a=ctm_loss_arm()
     if a:jobs+=[(PRIORITY['full'],a,2e-3,s,False) for s in (1234,2)]
     done=lambda j:(pilot_outcome(j[1]) is not None) if j[4] else (j[1:4] in OLD or loss(directory(*j[1:4])) is not None)
@@ -168,7 +170,7 @@ def worker(gpu):
                 job=None
             else:job=ready[0];d=run_dir(job);d.mkdir(parents=True,exist_ok=True);(d/'claimed').write_text(f'gpu {gpu} {time.ctime()}\n')
         if job is None:time.sleep(300);continue  # later runs depend on runs still training
-        arm=job[1];need=NEED_GIB['CTsqL' if arm in PILOTS else arm]
+        arm=job[1];need=max(FLOOR_GIB,NEED_GIB['CTsqL' if arm in PILOTS else arm])
         while True:
             free=int(subprocess.run(['nvidia-smi','--query-gpu=memory.free','--format=csv,noheader,nounits','-i',str(gpu)],capture_output=True,text=True).stdout.strip() or 0)/1024
             if free>=need:break
