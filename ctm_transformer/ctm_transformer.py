@@ -53,7 +53,13 @@ Added 2026-10-21, after CTsqL (``ctm_loss``) collapsed on both seeds:
   decayed running mean of ``pairs`` randomly chosen normalized state neurons (first order) instead of the products of neuron
   pairs (second order, the CTM's synchronization). Everything else is unchanged: the same decay, alpha / beta normalization,
   zero-initialized query projections and parameter count. It is the parameter-matched control for synchronization in the
-  query (reviewer, concern 1).
+  query (reviewer, concern 1). ``'mlp'`` (2026-12-04, second review) replaces the products by a learned nonlinear
+  feature of the state, silu(W z) with W [d, pairs] normal(0, 1/sqrt(d)): a two-layer query MLP (W, then the per-layer
+  query projection), 1% more parameters at width 128. It asks whether any learned nonlinearity does what the products do.
+* ``query_decay`` (2026-12-04, constructor option, default True; with ``sync_query``): False drops the accumulation over
+  ticks: the action "synchronization" is the current tick's features alone (alpha = products, beta = 1; the decay is
+  unused). With ``query_order`` 2 that is the instantaneous bilinear feature z_l z_r of the previous tick's state, the
+  control for temporal accumulation (second review, concern 1).
 * ``warm_start`` (2026-11-30, constructor option, default off): the additions are initialized as ordinary parameters
   instead of at zero: the synchronization query and output projections and the sink keys normal(0, init_std), the
   sink gates 0.5 and the neuron-level models' scale 1. The untrained model is then not Dans. It tests whether zero
@@ -116,11 +122,13 @@ def neuron_models(nlm, x):
 
 class TickSynchronization(nn.Module):
     """Decayed running averages of products of random neuron pairs over ticks, read as alpha / beta."""
-    def __init__(self, neurons, pairs, generator, order=2):
+    def __init__(self, neurons, pairs, generator, order=2, instant=False):
         super().__init__()
-        if order not in (1, 2):
-            raise ValueError('order is 1 (running mean of single neurons) or 2 (synchronization of neuron pairs)')
-        self.order = order
+        if order not in (1, 2, 'mlp'):
+            raise ValueError("order is 1 (running mean of single neurons), 2 (synchronization of neuron pairs) or 'mlp'")
+        self.order, self.instant = order, instant
+        if order == 'mlp':
+            self.feature = nn.Parameter(torch.randn(neurons, pairs, generator=generator) / math.sqrt(neurons))
         self.register_buffer('left', torch.randint(0, neurons, (pairs,), generator=generator))
         self.register_buffer('right', torch.randint(0, neurons, (pairs,), generator=generator))
         self.rho = nn.Parameter(torch.full((pairs,), math.log(math.expm1(DECAY_INIT))))  # r = softplus(rho)
@@ -129,6 +137,8 @@ class TickSynchronization(nn.Module):
         self.register_buffer('select_right', F.one_hot(self.right, neurons).T.float(), persistent=False)
 
     def products(self, z):
+        if self.order == 'mlp':
+            return F.silu(z @ self.feature)
         if self.order == 1:
             return z @ self.select_left
         return (z @ self.select_left) * (z @ self.select_right)
@@ -136,7 +146,7 @@ class TickSynchronization(nn.Module):
     def step(self, state, z):
         """z: [..., neurons] (float32). state: None or (alpha [..., pairs], beta [pairs])."""
         products = self.products(z)
-        if state is None:
+        if state is None or self.instant:
             return products, torch.ones_like(self.rho)
         keep = torch.exp(-F.softplus(self.rho))
         alpha, beta = state
@@ -151,7 +161,7 @@ class TickSynchronization(nn.Module):
 class CTMTransformer(RecipeRDT):
     def __init__(self, config, neuron_models=False, sync_query=False, sync_output=False, attention_sink=False, nlm_activation=False, ctm_loss=False,
                  final_tick_loss=False, detached_readouts=False, homeostasis=False, structural_plasticity=False, pairs=None, seed=0,
-                 nlm_history=NLM_HISTORY, nlm_hidden=NLM_HIDDEN, query_order=2, warm_start=False, **recipe):
+                 nlm_history=NLM_HISTORY, nlm_hidden=NLM_HIDDEN, query_order=2, query_decay=True, warm_start=False, **recipe):
         super().__init__(config, **recipe)
         if self.recipe['norm'] != 'prenorm' or not self.recipe['state_norm']:
             raise ValueError('The CTM Transformer builds on a pre-norm recipe with a state norm (Dans)')
@@ -179,7 +189,7 @@ class CTMTransformer(RecipeRDT):
             self.nlms = nn.ModuleList(NeuronLevelModels(hidden, nlm_history, nlm_hidden) for _ in range(layers))
             self.nlm_scale = nn.Parameter(torch.zeros(layers, hidden))
         if sync_query:
-            self.sync_action = TickSynchronization(d, pairs, generator, order=query_order)
+            self.sync_action = TickSynchronization(d, pairs, generator, order=query_order, instant=not query_decay)
             self.sync_queries = nn.ModuleList(nn.Linear(pairs, d, bias=False) for _ in range(layers))
             for layer in self.sync_queries:
                 nn.init.zeros_(layer.weight)
@@ -299,7 +309,7 @@ class CTMTransformer(RecipeRDT):
         sums = []
         for k, sync in enumerate(syncs):
             products = sync.products(z)
-            sums.append(products if not previous else torch.exp(-F.softplus(sync.rho)) * previous[k] + products)
+            sums.append(products if not previous or getattr(sync, 'instant', False) else torch.exp(-F.softplus(sync.rho)) * previous[k] + products)
         return tuple(sums)
 
     def _output(self, x, sync_out):
@@ -337,8 +347,9 @@ class CTMTransformer(RecipeRDT):
                     for name, state in enabled:
                         module = self.sync_action if name == 'sync_query' else self.sync_out
                         alpha = next(sums)
-                        if state is None:
+                        if state is None or getattr(module, 'instant', False):
                             beta = torch.ones_like(module.rho)
+                            alpha = alpha if state is None else keep(alpha, state[0])
                         else:  # a frozen position keeps its sums; beta becomes per position once budgets differ
                             beta = keep(torch.exp(-F.softplus(module.rho)) * state[1] + 1, state[1])
                             alpha = keep(alpha, state[0])

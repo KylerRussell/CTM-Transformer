@@ -124,6 +124,42 @@ Stage 2:
   survive a baseline with a suitable sampler.
 - The binding result is attributed to synchronization only if S1, S2 and (when B1 holds) B2 all hold.
 
+Phase 8, second-review controls (2026-12-04). A second review asks whether the binding gain needs the sink, temporal
+accumulation, or second-order products specifically, and whether a simple fix to the RDT closes the gap. Seeds 5-24,
+the phase-2 recipe and budget, lr 1e-3 (every cell's, as for CTsqS and Dans). Binding as in phase 7. Final weights and
+the probe snapshots (PROBE_SNAPSHOTS) are saved for every run. Cells (scripts/cmm_tasks.py):
+- CTsq: synchronization queries without the sink, rerun fresh on all 20 seeds (seeds 5-14 at lr 1e-3 bound 6 of 10 in
+  phase 3, known when these rules were written; this phase's runs replace them in every test).
+- CTsq0S: CTsqS without accumulation over ticks (query_decay False): the query carries the previous tick's pair
+  products alone, the instantaneous bilinear feature.
+- CTsqMS: CTsqS with the pair products replaced by a learned nonlinear feature silu(W z), accumulated as in CTsqS.
+- CTsqM0S: CTsqMS without accumulation (an instantaneous two-layer query MLP).
+- DansF: Dans with per-tick FiLM of the injected input (tick_film 48: a per-tick scale and a per-tick additive step
+  embedding, zero-initialized).
+- DansT2: Dans trained and evaluated at a fixed 2 ticks (at 1 tick Dans is T8, which binds 19 of 20).
+- Probe retrains (phase `probe`, scripts/recall_probes.py's measure): DansS and CTsq1S on seeds 5-24 with snapshots.
+Rules, fixed before any run (one-sided Fisher exact tests on bound counts over the 20 seeds; Holm over the five primary
+tests together; log-rank tests on updates to 90% reported). CTsqS, Dans and T8 are the phase-3 and phase-5 runs.
+Primary:
+- F1, synchronization without the sink: CTsq binds more reliably than Dans.
+- A1, temporal accumulation: CTsqS binds more reliably than CTsq0S.
+- A2, products against a learned nonlinearity: CTsqS binds more reliably than CTsqMS.
+- A3, against an instantaneous query MLP: CTsqS binds more reliably than CTsqM0S.
+- R1, a simple RDT fix: DansF binds more reliably than Dans; R2: DansT2 binds more reliably than Dans. (R1 and R2 are
+  in the Holm family with F1 and A1-A3; six tests.)
+Conclusions, fixed now:
+- The gain is attributed to temporal second-order synchronization only if A1, A2 and A3 all hold. If A1 fails, it is
+  attributed to pairwise products of the state, not to their accumulation over ticks. If A1 holds and A2 or A3 fails,
+  to a learned nonlinear query feature, not to the products specifically.
+- A simple RDT fix closes the gap if R1 (or R2) holds and CTsqS does not bind more reliably than that cell (one-sided
+  Fisher p >= 0.05, unadjusted).
+- If F1 fails, the synchronization query is not shown to help without the sink, and the result is stated as the
+  combination's.
+Reported: CTsqS against CTsq (two-sided); every cell's bound count, OOD of bound runs and updates to 90%. Probes (rules
+of scripts/recall_probes.py, applied to the new runs): the update-1,000 retrieval score of every phase-8 cell and of
+DansS and CTsq1S against Dans and against CTsqS (one-sided Mann-Whitney U, reported); the sink is not the source of
+CTsqS's early tilt if CTsqS's score exceeds DansS's at update 1,000 (one-sided p < 0.05).
+
 Usage: python -m scripts.recall_memory --phase screen|compare|confirm|lr|tuned|replicate|w256|w256test|control --gpu N --runs CELL:RECIPE:SEED[:LR]...
        | --time CELL:RECIPE
        | --summarize
@@ -180,20 +216,20 @@ def accuracy(model,recurrent,dense,split,ticks,n,device,by_size=False):
 
 
 PROBE_SNAPSHOTS=frozenset(range(0,3001,250))|frozenset(range(4000,10000,1000))  # phase `probe` (scripts/recall_probes.py); training unchanged
-SMALL_TICKS=('DansT4','CTsqST4')  # phase 7: trained with lognormal_poisson(4,0.5,16), evaluated at 4 ticks
+SMALL_TICKS={'DansT4':4,'CTsqST4':4,'DansT2':2}  # evaluation ticks; phase 7: trained with lognormal_poisson(4,0.5,16); phase 8: DansT2 fixed at 2
 
 
 def train(cell,recipe,seed,phase,device,steps=None,timing=False,lr=1e-3):
-    width=256 if phase.startswith('w256') else 128;small=cell in SMALL_TICKS;at=4 if small else 16
+    width=256 if phase.startswith('w256') else 128;small=cell in SMALL_TICKS;at=SMALL_TICKS.get(cell,16)
     import torch
-    from ctm_transformer.depth_sampling import lognormal_poisson
+    from ctm_transformer.depth_sampling import fixed,lognormal_poisson
     from ctm_transformer.pretrain import lr_at,set_lr,step_depth
     name=f'{phase}_{cell}_{recipe}'+(f'_lr{lr:g}' if phase in ('lr','tuned','w256','w256test') else '')+f'_seed{seed}';out=OUT/f'{name}.json'
     if out.exists() and not timing:return
     budget=steps or (MAX_STEPS if phase=='screen' else json.loads((OUT/'CHOICE.json').read_text())['budget'])
     dense=recipe=='dense';early=phase=='screen'
-    torch.manual_seed(seed);model,recurrent=build(cell.removesuffix('T4'),width);model=model.to(device)
-    sampler=(lognormal_poisson(4,0.5,16) if small else lognormal_poisson(15,0.5,48)) if recurrent else None;norms=[]
+    torch.manual_seed(seed);model,recurrent=build(cell.removesuffix('T4').removesuffix('T2'),width);model=model.to(device)
+    sampler=((fixed(2) if cell=='DansT2' else lognormal_poisson(4,0.5,16)) if small else lognormal_poisson(15,0.5,48)) if recurrent else None;norms=[]
     opt=torch.optim.AdamW(model.parameters(),lr=lr,betas=(0.9,0.95),weight_decay=0.1,fused=True)
     rng=random.Random(f'recall-memory-train-{seed}');start=time.time();curve=[];first=0
     resume=CKPT/f'{name}.resume.pt'
@@ -203,7 +239,7 @@ def train(cell,recipe,seed,phase,device,steps=None,timing=False,lr=1e-3):
         start-=st['seconds'];print(name,'resumed at step',first,flush=True)
     stop=budget
     for step in range(first,budget):
-        if phase=='probe' and step in PROBE_SNAPSHOTS and not timing:  # scripts/recall_probes.py: weights after `step` updates
+        if phase in ('probe','control2') and step in PROBE_SNAPSHOTS and not timing:  # scripts/recall_probes.py: weights after `step` updates
             (CKPT/'probe').mkdir(parents=True,exist_ok=True);torch.save(model.state_dict(),CKPT/'probe'/f'{name}.step{step:05d}.pt')
         if step and step%RESUME_EVERY==0 and not timing:
             CKPT.mkdir(parents=True,exist_ok=True);tmp=resume.with_suffix('.tmp')
@@ -221,15 +257,15 @@ def train(cell,recipe,seed,phase,device,steps=None,timing=False,lr=1e-3):
             curve.append({'step':step+1,'loss':float(loss),'id_check':acc,'grad_norm':sum(norms)/max(1,len(norms))});norms=[]
             if early and len(curve)>=2 and min(c['id_check'] for c in curve[-2:])>=95:stop=step+1;break
     model.eval();reached=next((c['step'] for c in curve if c['id_check']>=90),None)
-    ticks=((4,16,32,64) if small else (16,32,64)) if recurrent else (None,)
+    ticks=((at,16,32,64) if small else (16,32,64)) if recurrent else (None,)
     result={'cell':cell,'recipe':recipe,'seed':seed,'phase':phase,'budget':budget,'stopped':stop,'seconds':time.time()-start,
             'parameters':sum(p.numel() for p in model.parameters()),'updates_to_90':reached,'curve':curve}
     result['id'],result['id_by_n']=accuracy(model,recurrent,dense,'id',at if recurrent else None,EVAL,device,True);result['eval_ticks']=at if recurrent else None
     if small:result['id_16']=accuracy(model,recurrent,dense,'id',16,EVAL,device)
     result['ood']={str(t):accuracy(model,recurrent,dense,'ood',t,EVAL,device) for t in ticks}
     _,result['ood_by_n']=accuracy(model,recurrent,dense,'ood',at if recurrent else None,EVAL,device,True)
-    if phase=='control':CKPT.mkdir(parents=True,exist_ok=True);torch.save(model.state_dict(),CKPT/f'{name}.final.pt')
-    if phase=='probe':(CKPT/'probe').mkdir(parents=True,exist_ok=True);torch.save(model.state_dict(),CKPT/'probe'/f'{name}.step{budget:05d}.pt')
+    if phase in ('control','control2'):CKPT.mkdir(parents=True,exist_ok=True);torch.save(model.state_dict(),CKPT/f'{name}.final.pt')
+    if phase in ('probe','control2'):(CKPT/'probe').mkdir(parents=True,exist_ok=True);torch.save(model.state_dict(),CKPT/'probe'/f'{name}.step{budget:05d}.pt')
     OUT.mkdir(parents=True,exist_ok=True);out.write_text(json.dumps(result,indent=1)+'\n');resume.unlink(missing_ok=True)
     print(name,f"{result['seconds']:.0f}s stopped {stop} to90 {reached} id {result['id']:.1f} ood",{k:round(v,1) for k,v in result['ood'].items()},flush=True)
 
@@ -459,7 +495,7 @@ def control():
 
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--phase',choices=('screen','compare','confirm','lr','tuned','replicate','w256','w256test','control'),default='screen');p.add_argument('--gpu',type=int,default=0)
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--phase',choices=('screen','compare','confirm','lr','tuned','replicate','w256','w256test','control','control2','probe'),default='screen');p.add_argument('--gpu',type=int,default=0)
     p.add_argument('--runs',nargs='*',default=[]);p.add_argument('--time');p.add_argument('--summarize',action='store_true');a=p.parse_args()
     if a.summarize:
         choose()

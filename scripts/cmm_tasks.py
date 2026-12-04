@@ -60,7 +60,11 @@ CELLS={'T8':('transformer',8),'T20':('transformer',20),'Dans':('dans',()),'CTsq'
        **{f'CTnlmA{n}':('ct',('neuron_models','nlm_activation'),o) for n,o in (('m16',{'nlm_history':16}),('m32',{'nlm_history':32}),
           ('h16',{'nlm_hidden':16}),('m16h16',{'nlm_history':16,'nlm_hidden':16}))},
        # recall controls (2026-11-21, scripts/recall_memory.py phase 7): the sink alone; the sync query made first order
-       'DansS':('ct',('attention_sink',)),'CTsq1S':('ct',('sync_query','attention_sink'),{'query_order':1})}
+       'DansS':('ct',('attention_sink',)),'CTsq1S':('ct',('sync_query','attention_sink'),{'query_order':1}),
+       # second-review controls (2026-12-04, scripts/recall_memory.py phase 8): no accumulation over ticks; a learned feature
+       # in place of the pair products, with and without accumulation; Dans with per-tick FiLM (a per-tick step embedding)
+       'CTsq0S':('ct',('sync_query','attention_sink'),{'query_decay':False}),'CTsqMS':('ct',('sync_query','attention_sink'),{'query_order':'mlp'}),
+       'CTsqM0S':('ct',('sync_query','attention_sink'),{'query_order':'mlp','query_decay':False}),'DansF':('dans',(),{'tick_film':48})}
 
 
 def example(task,size,rng):
@@ -108,7 +112,7 @@ def build(cell,width=128,vocab=None):
         run={'family':'transformer','train':train,'model':{'d_model':width,'n_layers':arg,'ffn_hidden_dim':width*21//8,'init_std':0.02,'n_heads':width//32}};factory=scaled_factory('transformer')
     else:
         run={'family':'rdt','train':train,'eval_depth':16,'model':{'d_model':width,'prelude_layers':2,'core_layers':4,'coda_layers':2,'ffn_hidden_dim':width*21//8,'init_std':0.02,'n_heads':width//32}}
-        factory=recipe_factory(DANS,checkpointing=True) if kind=='dans' else ctm_transformer_factory(set(arg),checkpointing=True,options=options[0] if options else None)
+        factory=recipe_factory({**DANS,**(options[0] if options else {})},checkpointing=True) if kind=='dans' else ctm_transformer_factory(set(arg),checkpointing=True,options=options[0] if options else None)
     return factory(build_config(run,vocab or VOCAB)),kind!='transformer'
 
 

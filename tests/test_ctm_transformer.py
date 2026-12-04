@@ -356,3 +356,66 @@ def test_nlm_activation_replaces_the_gate_activation_and_needs_neuron_models():
         before = model(x)['logits']
         params['nlms.0.first.bias'].add_(0.5)
         assert not torch.allclose(before, model(x)['logits'], atol=1e-4)
+
+
+def options_pair(options, depth=4, checkpointing=False):
+    c = replace(config('rdt'), max_thought_steps=depth)
+    torch.manual_seed(0)
+    model = ctm_transformer_factory({'sync_query', 'attention_sink'}, checkpointing=checkpointing, options=options)(c)
+    dans = recipe_factory(DANS)(c)
+    dans.load_state_dict({k: v for k, v in model.state_dict().items() if k in dans.state_dict()})
+    return model, dans
+
+
+QUERY_OPTIONS = [{'query_decay': False}, {'query_order': 'mlp'}, {'query_order': 'mlp', 'query_decay': False}]
+
+
+@pytest.mark.parametrize('options', QUERY_OPTIONS)
+def test_second_review_query_controls_start_as_dans_train_and_checkpoint_exactly(options):
+    model, dans = options_pair(options)
+    x, y = batch()
+    with torch.no_grad():
+        assert torch.allclose(model(x)['logits'], dans(x)['logits'], atol=1e-5)
+    model(x, targets=y)['loss'].backward()
+    assert model.sync_queries[0].weight.grad.abs().sum() > 0
+    with torch.no_grad():
+        for layer in model.sync_queries:
+            layer.weight.normal_(std=0.1)
+    plain, checkpointed = options_pair(options), options_pair(options, checkpointing=True)
+    for m, _ in (plain, checkpointed):
+        with torch.no_grad():
+            for layer in m.sync_queries:
+                layer.weight.normal_(std=0.1, generator=torch.Generator().manual_seed(1))
+    a, b = plain[0](x, targets=y)['loss'], checkpointed[0](x, targets=y)['loss']
+    assert torch.allclose(a, b, atol=1e-5)
+    a.backward(); b.backward()
+    for (n, p), (_, q) in zip(plain[0].named_parameters(), checkpointed[0].named_parameters()):
+        assert (p.grad is None) == (q.grad is None), n
+        if p.grad is not None:
+            assert torch.allclose(p.grad, q.grad, atol=1e-4), n
+
+
+def test_without_decay_the_query_feature_is_the_current_ticks_alone_and_mlp_is_silu_of_a_projection():
+    model, _ = options_pair({'query_decay': False})
+    sync = model.sync_action
+    z1, z2 = torch.randn(3, model.config.d_model), torch.randn(3, model.config.d_model)
+    state = sync.step(sync.step(None, z1), z2)
+    assert torch.allclose(sync.read(state), z2[:, sync.left] * z2[:, sync.right], atol=1e-5)
+    model, _ = options_pair({'query_order': 'mlp'})
+    sync = model.sync_action
+    assert torch.allclose(sync.products(z1), torch.nn.functional.silu(z1 @ sync.feature), atol=1e-6)
+    state = sync.step(sync.step(None, z1), z2)  # accumulated: alpha / beta is a decayed average over both ticks
+    keep = torch.exp(-torch.nn.functional.softplus(sync.rho))
+    assert torch.allclose(sync.read(state), (keep * sync.products(z1) + sync.products(z2)) / (keep + 1), atol=1e-5)
+
+
+def test_dans_with_tick_film_starts_as_dans():
+    from scripts.cmm_tasks import build
+    torch.manual_seed(0)
+    film, _ = build('DansF')
+    torch.manual_seed(0)
+    dans, _ = build('Dans')
+    dans.load_state_dict({k: v for k, v in film.state_dict().items() if k in dans.state_dict()})
+    x = torch.randint(0, 40, (2, 12))
+    with torch.no_grad():
+        assert torch.allclose(film(x, max_thought_steps=5)['logits'], dans(x, max_thought_steps=5)['logits'], atol=1e-5)

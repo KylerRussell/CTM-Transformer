@@ -80,3 +80,43 @@ others unnecessary run first.
 
 ## Not yet designed (marked Pending in the draft)
 
+
+---
+
+# Response to the second external review (2026-12-04)
+
+Scope agreed with the user (2026-12-04): all cheap fixes and analyses; CTnlm as a first-class arm; the CTM loss with
+truncated backpropagation; a Transformer matched to Dans's training FLOPs on the same tokens; narrow the official-CTM
+comparison. Not run: the 1-2B-token rerun (stated as a limitation), DeltaNet/Mamba/UT-ACT baselines (out of scope).
+
+## Where the review is mistaken or the draft already answers
+- **Plain CTsq "absent" from the confirmatory seeds:** CTsq at lr 1e-3 ran on seeds 5-14 (phase 3) and bound 6/10
+  against Dans 1/10; the draft omits it. Seeds 15-24 at 1e-3 were never run. Phase 8 reruns all 20 fresh.
+- **"Poisson(e)", "sigma unspecified":** the source has e^tau and sigma = 0.5; the reviewer's PDF dropped the
+  superscript. The clipped CTnlmA equation and garbled LR-table header are rendering faults too: fix the rendering.
+- **d384 "maybe 458 updates":** 917 updates of 131,072 tokens. Not stated in the paper: add it.
+- **NLMs "dormant":** answered by the warm start (warm CTnlm relies on its NLMs ~15x more, same loss). Cite it.
+- **Data reuse, precedence, simulated adaptive compute:** already disclosed; add the fixes below anyway.
+
+## Experiments (rules in the scripts' docstrings, committed before any run)
+- **Recall phase 8** (`scripts/recall_memory.py`; launcher `scripts/launch/recall_phase8.sh`): CTsq (no sink) fresh on
+  seeds 5-24; CTsq0S (no accumulation, gamma = 0); CTsqMS / CTsqM0S (learned silu feature, with / without
+  accumulation); DansF (per-tick FiLM = step embedding); DansT2 (fixed 2 ticks); probe retrains of DansS and CTsq1S.
+- **LM** (`scripts/lm_review2.py`): CTnlm lr grid + five seeds (CTnlm16, history 16, three seeds, extended if ahead);
+  CTM-loss pilots with truncated backprop (k = 8, 4; CTM + final-tick, k = 8), the best passing one at 400M tokens on two
+  seeds; T67 (67 layers, Dans's training FLOPs on the same 400M tokens), lr grid + five seeds.
+
+## Analyses on existing data
+- Paired-by-seed tests as a secondary analysis (d704 and d384); results under a +-0.005 margin; the LM comparison on
+  fresh seeds 3-5 only (separating reused runs); binomial 95% intervals on Figure 3.
+- Systems table: FLOPs per token, peak memory, compiled throughput for every LM arm.
+- LAMBADA (last-word accuracy) and BLiMP on the existing 400M-token checkpoints.
+- Early exit with real state freezing (per-token budget code), replacing the simulated exits.
+- The 90-bit point of the serial parity run.
+
+## Writing
+- Strip script paths from the prose; condense Appendices A and C into a reproducibility statement (full tables in a
+  supplement); add the recipe-study, task-grid, capability-breakdown and FiLM/MTP/deep-tick tables; define CTsqH;
+  report plain CTsq at 1e-3; give d384's training settings; move Figure 2 to an appendix; fix figure order; fold
+  §5.6 in or cut it; reword "consistent with these results" for d384; narrow the official-CTM comparison to recall
+  (copy/sort/parity to an appendix, with the parallel-readout caveat); state the undertrained regime as a limitation.
