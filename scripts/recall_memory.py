@@ -494,6 +494,46 @@ def control():
     (OUT/'CONTROL.md').write_text('\n'.join(L)+'\n');print('\n'.join(L))
 
 
+def control2():
+    """Phase 8 (second review), by the rules in the docstring: six primary tests, Holm over all six."""
+    from scipy.stats import fisher_exact
+    recipe=json.loads((OUT/'CHOICE.json').read_text())['recipe'];S=CONTROL_SEEDS;mean=lambda v:sum(v)/len(v)
+    def path(c,s):
+        if c in ('Dans','CTsqS','T8'):return OUT/(f'confirm_{c}_{recipe}_seed{s}.json' if s<15 else f'replicate_{c}_{recipe}_seed{s}.json')
+        if c in ('DansS','DansT4','CTsq1S'):return OUT/f'control_{c}_{recipe}_seed{s}.json'
+        return OUT/f'control2_{c}_{recipe}_seed{s}.json'
+    def runs(c):
+        fs=[path(c,s) for s in S];return [json.loads(f.read_text()) for f in fs] if all(f.exists() for f in fs) else None
+    cells=('T8','Dans','CTsqS','DansS','CTsq1S','DansT4','CTsq','CTsq0S','CTsqMS','CTsqM0S','DansF','DansT2');R={c:runs(c) for c in cells};done=[c for c in cells if R[c]]
+    k=lambda c:sum(r['id']>=90 for r in R[c]);fp=lambda a,b:fisher_exact([[k(a),20-k(a)],[k(b),20-k(b)]],alternative='greater')[1]
+    L=['# Recall memory: phase 8, second-review controls (seeds 5-24)','Protocol and rules: `scripts/recall_memory.py`.','',
+       '| Cell | Eval ticks | Bound | ID | OOD of bound runs | Updates to 90% (bound runs) |','|---|---:|---:|---:|---:|---:|']
+    for c in done:
+        b=[r for r in R[c] if r['id']>=90];at=str(R[c][0].get('eval_ticks') or 16)
+        ood=mean([r['ood'].get(at,r['ood'].get('16',next(iter(r['ood'].values())))) for r in b]) if b else float('nan')
+        L.append(f"| {c} | {R[c][0].get('eval_ticks') or '-'} | {len(b)}/20 | {mean([r['id'] for r in R[c]]):.1f} | {ood:.1f} | {mean([r['updates_to_90'] for r in b]) if b else float('nan'):.0f} |")
+    tests=[('F1','CTsq','Dans'),('A1','CTsqS','CTsq0S'),('A2','CTsqS','CTsqMS'),('A3','CTsqS','CTsqM0S'),('R1','DansF','Dans'),('R2','DansT2','Dans')]
+    if all(a in done and b in done for _,a,b in tests):
+        raw=[fp(a,b) for _,a,b in tests];order=sorted(range(6),key=lambda i:raw[i]);adj=[0.0]*6;prev=0
+        for j,i in enumerate(order):prev=max(prev,min(1,(6-j)*raw[i]));adj[i]=prev
+        q={n:adj[i] for i,(n,_,_) in enumerate(tests)}
+        L+=['','## Rule outcomes (one-sided Fisher exact; Holm over the six primary tests)','']
+        for (n,a,b),p,h in zip(tests,raw,adj):
+            z,lp=logrank([(r['updates_to_90'],r['budget']) for r in R[a]],[(r['updates_to_90'],r['budget']) for r in R[b]])
+            L.append(f'- **{n}: {a} binds more reliably than {b}:** {"yes" if h<0.05 else "no"} ({k(a)}/20 vs {k(b)}/20, p = {p:.4f}, Holm {h:.4f}; log-rank z = {z:.2f}, p = {lp:.4f})')
+        A=[q[x]<0.05 for x in ('A1','A2','A3')]
+        verdict=('temporal second-order synchronization' if all(A) else 'pairwise products of the state, not their accumulation over ticks' if not A[0]
+                 else 'a learned nonlinear query feature, not the products specifically')
+        L+=['',f'- **Attribution (fixed rule):** the binding gain is attributed to {verdict}.']
+        for n,c in (('R1','DansF'),('R2','DansT2')):
+            closes=q[n]<0.05 and fp('CTsqS',c)>=0.05
+            L.append(f"- **{c} closes the gap:** {'yes' if closes else 'no'} ({n} Holm {q[n]:.4f}; CTsqS > {c} unadjusted p = {fp('CTsqS',c):.4f})")
+        if q['F1']>=0.05:L.append('- F1 fails: the synchronization query is not shown to help without the sink; the result is the combination\'s.')
+        from scipy.stats import fisher_exact as fe
+        L.append(f"- Reported: CTsqS against CTsq, two-sided: {k('CTsqS')}/20 vs {k('CTsq')}/20, p = {fe([[k('CTsqS'),20-k('CTsqS')],[k('CTsq'),20-k('CTsq')]])[1]:.4f}")
+    (OUT/'CONTROL2.md').write_text('\n'.join(L)+'\n');print('\n'.join(L))
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--phase',choices=('screen','compare','confirm','lr','tuned','replicate','w256','w256test','control','control2','probe'),default='screen');p.add_argument('--gpu',type=int,default=0)
     p.add_argument('--runs',nargs='*',default=[]);p.add_argument('--time');p.add_argument('--summarize',action='store_true');a=p.parse_args()
@@ -505,6 +545,7 @@ def main():
         if any(OUT.glob('replicate_*.json')):replicate()
         if any(OUT.glob('w256_*.json')):w256()
         if any(OUT.glob('control_*.json')):control()
+        if any(OUT.glob('control2_*.json')):control2()
         return
     os.environ.setdefault('CUDA_VISIBLE_DEVICES',str(a.gpu))
     import torch;device=torch.device('cuda')
