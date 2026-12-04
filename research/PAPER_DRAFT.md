@@ -284,9 +284,9 @@ The neuron-level models were unused at step 500 and came into use late.
 | CTsqS | synchronization query | +0.069, +0.071 | +0.069, +0.087 |
 | CTsqS | attention sink | +0.005, +0.005 | +0.015, +0.023 |
 
-  - **So there is a basin effect, but it is in mechanism use, not loss.** Zero-initialized CTnlm barely uses its neuron-level models, while the warm-started model relies on them about 15 times more and the sink about 3–5 times more.
-  - **Both reach the same loss.** Initialization decides how much the model routes through a mechanism, not how well it predicts.
-  - **This answers the step-500 observation** above: the neuron-level models came into use late because they started at zero, and using them more does not help.
+- **So there is a basin effect, but it is in mechanism use, not loss.** Zero-initialized CTnlm barely uses its neuron-level models, while the warm-started model relies on them about 15 times more and the sink about 3–5 times more.
+- **Both reach the same loss.** Initialization decides how much the model routes through a mechanism, not how well it predicts.
+- **This answers the step-500 observation** above: the neuron-level models came into use late because they started at zero, and using them more does not help.
 
 **Capability breakdown.** We split held-out loss by repeated (copyable) and novel tokens, by retention distance up to 1,023 tokens, and by position. No variant shows a category-specific advantage.
 
