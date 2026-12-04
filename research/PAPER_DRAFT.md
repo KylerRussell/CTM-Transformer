@@ -134,7 +134,9 @@ with a per-head gate g = 0 at initialization.
 
 **Neuron-level models (CTnlm, CTnlmA).** Each of the 1,856 SwiGLU gate neurons j keeps its pre-activations over the last M = 4 ticks. A private MLP f_j (M → 8 → GLU → 4 → 2 → GLU → 1) maps that history to m_{t,j}. The feed-forward output is
 
-$$W_{\text{down}}\big[(\mathrm{silu}(a_t) + c \odot m_t) \odot W_{\text{up}} u\big] \ \ (\text{CTnlm}), \qquad W_{\text{down}}\big[m_t \odot W_{\text{up}} u\big] \ \ (\text{CTnlmA}),$$
+$$\text{CTnlm:}\quad W_{\text{down}}\big[(\mathrm{silu}(a_t) + c \odot m_t) \odot W_{\text{up}} u\big],$$
+
+$$\text{CTnlmA:}\quad W_{\text{down}}\big[m_t \odot W_{\text{up}} u\big],$$
 
 where a_t is the gate pre-activation and the per-neuron scale c is 0 at initialization. CTnlmA follows the CTM and is not zero-initialized. CTnlm16 is CTnlm with a history of M = 16 ticks.
 
@@ -636,10 +638,10 @@ At 100M tokens, the shared coda norm cost about 0.59 nats and the concatenation 
 Recall is scored here per sequence (every query right), so its numbers are far below the per-query accuracy of §5.5. By the pre-registered rules, Dans beats T8 on copy and sort OOD; T8, CTsq and CTsqS beat Dans on parity ID; Dans beats CTfull on parity ID. More ticks (32, 64) change OOD accuracy by under 0.3 points for every model, except the one serial CTsqS parity run (parity OOD 49.9, 61.5, 64.5 at 16, 32, 64 ticks).
 
 **The serial parity solution.** Of 72 recurrent runs in the grid, exactly one gained accuracy with more ticks, a CTsqS run. We reproduced it and analysed it.
-- **The ticks it needs grow with the input** (Figure E1): the first tick reaching 90% accuracy is 2, 6, 12, 17, 22, 28, 35, 42 and 55 ticks for 10–80 and 100 bits (90 bits was not measured).
-  - A linear fit with an intercept gives 0.59 ticks per bit.
-  - A quadratic term is significant (F = 41.4, p = 0.0007): the ticks needed per bit rise from about 0.45 at 10 bits to about 0.73 at 100.
-- **It reaches beyond the trained length.** On the 81–120-bit band it averages 90% at 64 ticks. On the quadratic curve, 64 ticks suffices up to about 110 bits, so the band average includes longer inputs it does not fully solve.
+- **The ticks it needs grow with the input** (Figure E1): the first tick reaching 90% accuracy is 2, 6, 12, 17, 22, 28, 35, 42, 49 and 55 ticks for 10–100 bits.
+  - A linear fit with an intercept gives 0.60 ticks per bit.
+  - A quadratic term is significant (F = 42.1, p = 0.0003): the ticks needed per bit rise from about 0.46 at 10 bits to about 0.74 at 100.
+- **It reaches 2.5 times the trained length.** It passes 90% at every length up to 100 bits (trained up to 40). At 110 and 120 bits it peaks at 87% and 83% (by tick 79 and 109) and never reaches 90% within 128 ticks. An earlier draft extrapolated its reach to about 110 bits from the fitted curve; the measurement replaces that.
 - **It depends on the synchronization queries:** ablating them drops it to chance, while ablating the sink changes nothing.
 - **It is rare:** under the usual tick sampler it appears in 1 of 40 runs with synchronization queries and 0 of 30 without (p = 0.57). It is therefore not evidence for synchronization.
   - More training ticks do not make it more common.
@@ -648,7 +650,7 @@ Recall is scored here per sequence (every query right), so its numbers are far b
 
 ![Figure E1](figures/fig2_serial_parity.png)
 
-*Figure E1. The extrapolating CTsqS parity run (seed 1): the first tick at which accuracy on inputs of a given length reaches 90%, inside and beyond the trained range (shaded), with least-squares linear (with intercept) and quadratic fits. 90 bits was not measured. The evidence is behavioural; we have not probed whether the running parity is decodable at a matching tick.*
+*Figure E1. The extrapolating CTsqS parity run (seed 1): the first tick at which accuracy on inputs of a given length reaches 90%, inside and beyond the trained range (shaded), with least-squares linear (with intercept) and quadratic fits. At 110 bits and beyond it never reaches 90%. The evidence is behavioural; we have not probed whether the running parity is decodable at a matching tick.*
 
 ## Appendix F. Language-model tables
 

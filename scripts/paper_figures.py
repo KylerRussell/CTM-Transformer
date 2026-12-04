@@ -56,6 +56,7 @@ def fig2_serial_parity():
     quadratic least-squares fits."""
     import numpy as np
     a=json.loads((R/'parity_ticks/analysis_CTsqS_seed1.json').read_text())['ticks_vs_length']
+    a.update(json.loads((R/'parity_ticks/analysis_CTsqS_seed1_extra_lengths.json').read_text())['ticks_vs_length'])  # 90 and 110 bits (2026-12-04)
     pts=sorted((int(n),v['first_tick_90']) for n,v in a.items() if v['first_tick_90'] is not None);x=np.array([p[0] for p in pts],float);y=np.array([p[1] for p in pts],float)
     lin=np.polyfit(x,y,1);quad=np.polyfit(x,y,2);g=np.linspace(0,120,200)
     fig,ax=plt.subplots(figsize=(5.2,3.3));ax.axvspan(0,40,color=GRID,alpha=0.6,linewidth=0);ax.text(20,66,'trained lengths\n(1-40 bits)',ha='center',va='top',color=TEXT2,fontsize=8)
