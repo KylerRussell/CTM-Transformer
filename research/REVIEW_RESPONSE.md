@@ -67,7 +67,8 @@ others unnecessary run first.
   Dans leads T8 by only 0.018 (0.056 at d704; change -0.038, CI -0.069 to -0.006); T8x 0.709 ahead. `lm_size/LM_SIZE.md`.
 
 - **Warm start (concern 2b, 2026-12-03):** CTsqSW 3.5850 (3 seeds) vs CTsqS 3.5837: +0.0012 (95% CI -0.011 to +0.014), no
-  difference. CTnlmW (reported only) still training. `lm_warm/LM_WARM.md`.
+  difference. CTnlmW (2 seeds) -0.0009 vs CTnlm, but relies on its neuron-level models ~15x more (removal cost
+  0.13-0.15 vs 0.007-0.009): initialization sets mechanism use, not loss. `lm_warm/LM_WARM.md`.
 - **Harder recall in text (concern 9, 2026-12-03):** reassigned keys, up to 96 assignments, five independent bases per arm. Not
   at ceiling (OOD 87-96%). CTsqS vs Dans: ID 100.0 vs 99.8, OOD 91.8 vs 91.2 (+0.5, 95% CI -4.0 to +5.1); no rule met; T8
   level. `recall_interference/RECALL_INTERFERENCE.md`.

@@ -1,0 +1,7 @@
+{
+ "arm": "CTsqS",
+ "run": "CTsqS_lr0.002_s2",
+ "intact": 3.5925201205536723,
+ "sync_query": 3.6617859518155456,
+ "attention_sink": 3.5973532451316714
+}

@@ -1,0 +1,8 @@
+CTsqSW_lr0.002_s1234 {'intact': 3.5782, 'sync_query': 3.6472, 'attention_sink': 3.5927}
+CTsqSW_lr0.002_s2 {'intact': 3.5908, 'sync_query': 3.678, 'attention_sink': 3.6134}
+CTnlmW_lr0.002_s1234 {'intact': 3.5738, 'neuron_models': 3.72}
+CTsqS_lr0.002 {'intact': 3.5791, 'sync_query': 3.6502, 'attention_sink': 3.5837}
+CTsqS_lr0.002_s2 {'intact': 3.5925, 'sync_query': 3.6618, 'attention_sink': 3.5974}
+CTnlm_lr0.002 {'intact': 3.5699, 'neuron_models': 3.579}
+CTnlm_lr0.002_s2 {'intact': 3.5741, 'neuron_models': 3.581}
+CTnlmW_lr0.002_s2 {'intact': 3.5685, 'neuron_models': 3.7009}

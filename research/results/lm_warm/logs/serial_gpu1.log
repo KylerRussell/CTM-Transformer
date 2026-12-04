@@ -1,0 +1,4 @@
+start lm_warm on gpu 1 Thu Dec  3 04:35:18 AM UTC 2026
+run CTnlmW_lr0.002_s2 gpu 1 Thu Dec  3 04:35:18 2026
+run CTnlmW_lr0.002_s2 exit 0 3.5684607960283756 Fri Dec  4 09:04:59 2026
+queue empty Fri Dec  4 09:04:59 2026

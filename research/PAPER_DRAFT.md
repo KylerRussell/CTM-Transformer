@@ -1,6 +1,6 @@
 # Thinking Inside the Transformer: A Controlled Study of Continuous Thought Machine Mechanisms in Language Models
 
-*Revision draft, 2026-11-27, after external review (`research/REVIEW_RESPONSE.md`). Figures: `scripts/paper_figures.py` (`research/figures/`). Every number is from a committed result; each test's rules were fixed in its script before its results existed (Appendix C). Items marked **[Pending]** await runs in progress.*
+*Revision draft, 2026-12-04, after external review (`research/REVIEW_RESPONSE.md`). Figures: `scripts/paper_figures.py` (`research/figures/`). Every number is from a committed result; each test's rules were fixed in its script before its results existed (Appendix C). Items marked **[Pending]** await runs in progress.*
 
 ---
 
@@ -275,7 +275,18 @@ The neuron-level models were unused at step 500 and came into use late.
 **Zero initialization is not what holds the CTM Transformer level with Dans** (`scripts/lm_warm.py`; rules fixed before the runs). Every CTM addition starts at zero, so training starts in Dans's basin. We warm-started CTsqS instead, giving each addition the ordinary initialization of its kind (projections and sink keys normal(0, init_std), sink gates 0.5); every other parameter, the data order and the tick sequence were unchanged.
 - Warm-started CTsqS scores 3.5782, 3.5908 and 3.5859 on seeds 1234, 2 and 3, against 3.5791, 3.5925 and 3.5874 zero-initialized.
 - Against CTsqS's five seeds, the difference is +0.0012 (95% CI −0.011 to +0.014): no difference by the pre-registered rule. It stays 0.010 behind Dans.
-- **[Pending: warm-started CTnlm, two seeds, reported only, still training; and the cost of removing each mechanism in the warm-started models.]**
+- **Warm-started CTnlm** (two seeds, reported without a test): 3.5712 against 3.5720 zero-initialized (−0.0009).
+- **Warm starts change how much a mechanism is used, not the loss.** The cost of removing each mechanism at evaluation (same 1,024 windows, 16 ticks):
+
+| Model | Mechanism removed | Zero-initialized (2 seeds) | Warm-started (2 seeds) |
+|---|---|---:|---:|
+| CTnlm | neuron-level models | +0.007, +0.009 | **+0.133, +0.146** |
+| CTsqS | synchronization query | +0.069, +0.071 | +0.069, +0.087 |
+| CTsqS | attention sink | +0.005, +0.005 | +0.015, +0.023 |
+
+  - **So there is a basin effect, but it is in mechanism use, not loss.** Zero-initialized CTnlm barely uses its neuron-level models, while the warm-started model relies on them about 15 times more and the sink about 3–5 times more.
+  - **Both reach the same loss.** Initialization decides how much the model routes through a mechanism, not how well it predicts.
+  - **This answers the step-500 observation** above: the neuron-level models came into use late because they started at zero, and using them more does not help.
 
 **Capability breakdown.** We split held-out loss by repeated (copyable) and novel tokens, by retention distance up to 1,023 tokens, and by position. No variant shows a category-specific advantage.
 
@@ -489,7 +500,7 @@ The CTM mechanisms do not help here.
 **Limitations.**
 - **Scale:** our language models are 14M and 47M non-embedding parameters at about 8 tokens per parameter. Over that range the CTM arms' gap to Dans does not change detectably, while Dans's per-parameter lead over the Transformer grows with size (0.018 to 0.056). The CTM's benefits may need a scale we did not reach; a larger rung at the same standard was beyond our compute.
 - **The reference CTM.** At our budgets the official CTM learns none of our tasks, although the same code reproduces its published parity result with its own 200,000-update budget. The merge loses no ability the CTM shows at our budgets; how the two compare under long training is not tested. Our conclusions concern the mechanisms as merged: a pre-norm residual state, additive injection, 4-tick neuron histories of width 4, and AdamW.
-- **Initialization:** zero initialization starts optimization in Dans's basin, but warm-starting CTsqS changes nothing measurable (+0.001 nats).
+- **Initialization:** zero initialization keeps the models from relying on the mechanisms (warm-started CTnlm depends on its neuron-level models about 15 times more), but warm-starting changes the loss by at most 0.001 nats.
 - **Seeds:** five for the main language-model arms, three for T8x and two for the untuned screens, whose comparisons are untested.
 - **Training setup:** we used AdamW throughout, while Leon (2026) reports SGD for the biological mechanisms.
 - **Reproducibility:** compiled kernels make runs reproducible only to about 1e-4 in loss.
