@@ -1,6 +1,6 @@
 # Thinking Inside the Transformer: A Controlled Study of Continuous Thought Machine Mechanisms in Language Models
 
-*Revision draft, 2026-12-04, after external review (`research/REVIEW_RESPONSE.md`). Figures: `scripts/paper_figures.py` (`research/figures/`). Every number is from a committed result; each test's rules were fixed in its script before its results existed (Appendix C). Items marked **[Pending]** await runs in progress.*
+*Revision draft, 2026-12-04, after external review (`research/REVIEW_RESPONSE.md`). Figures: `scripts/paper_figures.py` (`research/figures/`). Every number is from a committed result; each test's rules were fixed in its script before its results existed (Appendix C).*
 
 ---
 
