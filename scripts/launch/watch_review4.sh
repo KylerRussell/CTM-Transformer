@@ -15,6 +15,6 @@ while true; do
   [[ $SKIP != *" exit "* ]] && [ $(count research/results/lm_real_exit/*.json) -ge 15 ] && { echo "exit finished $(date -u)"; exit 0; }
   [[ $SKIP != *" decisive "* ]] && [ $(count $R/control2_CTsq0S_*.json $R/control2_CTsqMS_*.json $R/control2_CTsqM0S_*.json $R/control2_CTsq_cur_*.json) -ge 80 ] && { echo "decisive finished $(date -u)"; exit 0; }
   [[ $SKIP != *" recall "* ]] && [ $(count $R/control2_*.json $R/probe_DansS_*.json $R/probe_CTsq1S_*.json) -ge 160 ] && { echo "recall finished $(date -u)"; exit 0; }
-  [[ $SKIP != *" pilots "* ]] && [ $(grep -h "exit" research/results/lm_review2/logs/worker_gpu*.log 2>/dev/null | grep -c "_pilot exit") -ge 3 ] && { echo "pilots finished $(date -u)"; exit 0; }
+  [[ $SKIP != *" pilots "* ]] && [ $(grep -h "exit" research/results/lm_review2/logs/worker_gpu*.log 2>/dev/null | grep "_pilot exit 0" | sort -u | wc -l) -ge 3 ] && { echo "pilots finished $(date -u)"; exit 0; }
   sleep 300
 done

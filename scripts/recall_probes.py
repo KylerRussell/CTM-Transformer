@@ -44,6 +44,7 @@ CELLS=('CTsqS','Dans');SEEDS=tuple(range(5,25));BUDGET=10000;PRECURSOR=1000;N_PR
 SNAPSHOTS=sorted(set(range(0,3001,250))|set(range(4000,10000,1000))|{BUDGET})
 RM=Path('research/results/recall_memory');CKPT=Path('research/runs/recall_memory');PROBE=CKPT/'probe'
 OUT=Path('research/results/recall_probes');CONTROLS=('DansS','CTsq1S','DansT4')
+PROBE2=('DansS','CTsq1S');PHASE8=('CTsq','CTsq0S','CTsqMS','CTsqM0S','DansF','DansT2')  # second review (scripts/recall_memory.py phase 8)
 
 
 def run_name(cell,seed):return f'probe_{cell}_cur_seed{seed}'
@@ -155,7 +156,7 @@ def selectivity(records,model,ticks,value,other,device):
 def build_model(cell,path,device):
     import torch
     from scripts.cmm_tasks import build
-    model,_=build(cell.removesuffix('T4'),128);model.load_state_dict(torch.load(path,map_location='cpu',weights_only=True));return model.to(device).eval()
+    model,_=build(cell.removesuffix('T4').removesuffix('T2'),128);model.load_state_dict(torch.load(path,map_location='cpu',weights_only=True));return model.to(device).eval()
 
 
 def score(model,ticks,batches,device,sync_off=False):
@@ -182,13 +183,15 @@ def analyse(gpu):
     import torch
     from scripts.recall_memory import accuracy
     device=torch.device('cuda');batches=probe_set();(OUT/'runs').mkdir(parents=True,exist_ok=True)
-    jobs=[(c,s,'probe') for s in SEEDS for c in CELLS]+[(c,s,'control') for c in CONTROLS for s in SEEDS]
+    jobs=[(c,s,'probe') for s in SEEDS for c in CELLS+PROBE2]+[(c,s,'control') for c in CONTROLS for s in SEEDS]+[(c,s,'control2') for c in PHASE8 for s in SEEDS]
     for cell,seed,kind in jobs:
-        name=run_name(cell,seed) if kind=='probe' else f'control_{cell}_cur_seed{seed}';out=OUT/'runs'/f'{name}.json'
+        name=run_name(cell,seed) if kind=='probe' else f'{kind}_{cell}_cur_seed{seed}';out=OUT/'runs'/f'{name}.json'
         result=RM/f'{name}.json'
         if out.exists() or not result.exists():continue
-        r=json.loads(result.read_text());ticks=4 if cell.endswith('T4') else 16
-        paths={st:PROBE/f'{name}.step{st:05d}.pt' for st in SNAPSHOTS} if kind=='probe' else {BUDGET:CKPT/f'{name}.final.pt'}
+        r=json.loads(result.read_text());ticks=4 if cell.endswith('T4') else 2 if cell.endswith('T2') else 16
+        if kind=='probe':paths={st:PROBE/f'{name}.step{st:05d}.pt' for st in (SNAPSHOTS if cell in CELLS else (PRECURSOR,BUDGET))}
+        elif kind=='control2':paths={st:PROBE/f'{name}.step{st:05d}.pt' for st in (PRECURSOR,BUDGET)}  # phase 8: the precursor and the final weights
+        else:paths={BUDGET:CKPT/f'{name}.final.pt'}
         rec={'cell':cell,'seed':seed,'kind':kind,'id':r['id'],'bound':r['id']>=90,'updates_to_90':r['updates_to_90'],'ticks':ticks,'snapshots':{}}
         for st,p in paths.items():
             model=build_model(cell,p,device);rec['snapshots'][str(st)]=score(model,ticks,batches,device)
@@ -242,6 +245,18 @@ def summarize():
         for st in (PRECURSOR,BUDGET):
             v=[r['snapshots'][str(st)] for r in rs.values() if r['cell']==c and str(st) in r['snapshots'] and 'logit_advantage' in r['snapshots'][str(st)]]
             if v:L.append(f"- {c}, update {st}: logit advantage at the retrieval head, ordinary {mean([x['logit_advantage']['ordinary'] for x in v]):.2f}, synchronization {mean([x['logit_advantage']['sync'] for x in v]):.2f}; retrieval {mean([x['retrieval'] for x in v]):.3f}, without the synchronization query {mean([x['sync_off'] for x in v if 'sync_off' in x]):.3f}")
+    pre=lambda c,kind:[r['snapshots'][str(PRECURSOR)]['retrieval'] for r in rs.values() if r['cell']==c and r['kind']==kind and str(PRECURSOR) in r['snapshots']]
+    groups={'CTsqS':pre('CTsqS','probe'),'Dans':pre('Dans','probe'),**{c:pre(c,'probe') for c in PROBE2},**{c:pre(c,'control2') for c in PHASE8}}
+    if all(len(groups[c])==len(SEEDS) for c in groups):
+        L+=['','## Second review: the update-1,000 retrieval score of every cell (reported; one-sided Mann-Whitney)','','| Cell | Mean | > Dans, p | < CTsqS, p |','|---|---:|---:|---:|']
+        for c,v in groups.items():
+            gd=mannwhitneyu(v,groups['Dans'],alternative='greater').pvalue if c!='Dans' else float('nan');ls=mannwhitneyu(v,groups['CTsqS'],alternative='less').pvalue if c!='CTsqS' else float('nan')
+            L.append(f'| {c} | {mean(v):.4f} | {gd:.4f} | {ls:.4f} |')
+        p=mannwhitneyu(groups['CTsqS'],groups['DansS'],alternative='greater').pvalue
+        L+=['',f"- **The sink as the source of CTsqS's early tilt (rule):** CTsqS {mean(groups['CTsqS']):.4f} against DansS {mean(groups['DansS']):.4f}, p = {p:.4f}: "+('the sink is not the source' if p<0.05 else 'not shown that the sink is not the source')]
+        for c in PROBE2:
+            agree=sum(r['bound']==(json.loads((RM/f'control_{c}_cur_seed{r["seed"]}.json').read_text())['id']>=90) for r in rs.values() if r['cell']==c and r['kind']=='probe')
+            L.append(f'- Reproduction, {c}: outcome as in phase 7 in {agree} of {len(SEEDS)} seeds')
     (OUT/'PROBES.md').write_text('\n'.join(L)+'\n');print('\n'.join(L))
 
 
