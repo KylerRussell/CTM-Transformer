@@ -419,3 +419,17 @@ def test_dans_with_tick_film_starts_as_dans():
     x = torch.randint(0, 40, (2, 12))
     with torch.no_grad():
         assert torch.allclose(film(x, max_thought_steps=5)['logits'], dans(x, max_thought_steps=5)['logits'], atol=1e-5)
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason='needs CUDA autocast')
+def test_truncated_backprop_with_checkpointing_trains_under_autocast_without_the_cast_cache():
+    """scripts/pretrain.py turns the autocast cast cache off when backprop_steps is set: with it on, the checkpoint's
+    recompute of the first gradient tick records different casts and raises CheckpointError (found 2026-12-06)."""
+    c = replace(config('rdt'), max_thought_steps=6)
+    x, y = (t.cuda() for t in batch())
+    torch.manual_seed(0)
+    model = ctm_transformer_factory({'sync_query', 'ctm_loss'}, checkpointing=True, backprop_steps=4)(c).cuda()
+    with torch.autocast('cuda', dtype=torch.bfloat16, cache_enabled=False):
+        loss = model(x, targets=y)['loss']
+    loss.backward()
+    assert model.sync_queries[0].weight.grad is not None

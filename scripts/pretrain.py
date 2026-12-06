@@ -191,7 +191,7 @@ def main():
             budgets=per_token_budgets(model,x,y,spec,run['seed'],step,m,rank) if spec else span_budgets(side.batch(indices)[0],depth,span,run['seed'],step,m,rank).to(device) if span else None
             if spec or span:max_budget=max(int(budgets.max()),max_budget if m else 0)
             with sync:
-                with torch.autocast('cuda',dtype=torch.bfloat16):
+                with torch.autocast('cuda',dtype=torch.bfloat16,cache_enabled=t.get('backprop_steps') is None):  # truncated backprop + checkpointing needs the cast cache off (2026-12-06; recomputed casts differ otherwise)
                     loss=net(x,targets=y,tick_budgets=budgets)['loss'] if budgets is not None else net(x,targets=y,max_thought_steps=depth)['loss']
                 (loss/acc).backward()
             total+=loss.detach()/acc
