@@ -21,18 +21,18 @@ Held-out loss stops improving by about 8 ticks in every recurrent model, althoug
 
 **The CTM's training claims**, as merged here: certainty is not a usable stopping signal, calibration does not distinguish the models, and the CTM loss destabilizes the recurrence. **[Pending: real early exit with frozen states; the CTM loss with truncated backpropagation.]**
 
-**One positive result: synchronization and key-value binding.** At width 128, synchronization-driven queries with an attention sink (CTsqS) learn key-value binding in 15 of 20 confirmatory runs, against 2 of 20 for Dans (p = 3 × 10⁻⁵). Pre-registered controls rule out three simpler explanations:
-- the sink alone binds in 1 of 20;
-- the same query pathway carrying a first-order running mean, with identical parameters, binds in 3 of 20;
-- Dans with a smaller tick sampler binds in 5 of 20.
+**Key-value binding: an effect of pairwise products, which a simpler RDT fix matches.** At width 128, synchronization-driven queries with an attention sink (CTsqS) learn key-value binding in 15 of 20 confirmatory runs, against 2 of 20 for Dans (p = 3 × 10⁻⁵). Pre-registered controls locate the effect:
+- it does not need the sink: the synchronization query alone binds in 10 of 20;
+- it does not need accumulation over ticks: the previous tick's pair products alone bind in 11 of 20, not detectably fewer;
+- it needs the products: a learned nonlinear feature of the same size binds in 1 of 20, as does a first-order running mean (3 of 20) and the sink alone (1 of 20).
 
-**[Pending: whether the gain needs accumulation over ticks or the pair products specifically, against an instantaneous-product query and a learned nonlinear query; synchronization queries without the sink on all 20 seeds; two simple fixes to the RDT.]**
+So the gain belongs to a bilinear feature of the state in the query, not to synchronization over internal time. And it repairs a weakness of Dans's many-tick training rather than adding a capability: Dans trained at a fixed 2 ticks binds in 14 of 20, level with CTsqS (p = 0.5).
 
-Probes show that binding is the formation of a single retrieval head, and that the bound model no longer needs the synchronization query: synchronization helps the model learn the binding, but is not part of the solution.
+Probes show that binding is the formation of a single retrieval head, and that the bound model no longer needs the synchronization query: the products help the model learn the binding, but are not part of the solution.
 
 The plain Transformer binds in 19 of 20. The official CTM, trained from its authors' code on the same task and budget, binds in 0 of 20. The advantage over Dans narrows at width 256 and is absent in pretrained language models.
 
-We conclude that, at this scale, a Transformer can host the CTM's mechanisms and uses them, but on language modelling they cost a little against a tuned RDT rather than helping, and the RDT's own advantage over the Transformer holds per parameter, not per unit of compute. Synchronization does carry a specific inductive bias that helps a small recurrent model learn binding.
+We conclude that, at this scale, a Transformer can host the CTM's mechanisms and uses them, but on language modelling they cost a little against a tuned RDT rather than helping, and the RDT's own advantage over the Transformer holds per parameter, not per unit of compute. The one positive effect we found is not synchronization over time: it is a bilinear query feature, and fewer training ticks do as well.
 
 ---
 
@@ -61,7 +61,7 @@ A head can be bypassed. We therefore **merge** the mechanisms into the thinking 
    - downstream benchmarks (LAMBADA, BLiMP) and early exit with real state freezing;
    - ablations and liveness checks;
    - tests of the CTM's adaptive-compute, calibration and training-loss claims.
-3. **An effect of synchronization on learning key-value binding** in small recurrent models, with controls for the sink, the extra query pathway and the baseline's tick sampler (§5.5). We also map where it ends, and train the official CTM on the same tasks.
+3. **A located effect on learning key-value binding** in small recurrent models (§5.5): controls place it in a bilinear query feature of the state, not in the sink, a learned nonlinearity or accumulation over ticks, and show that the RDT trained at 2 ticks matches it. We also map where it ends, and train the official CTM on the same task.
 
 We also confirm, in our setting, the known result that extrapolation by thinking longer belongs to recurrence trained with input-scaled ticks (§5.4; Schwarzschild et al., 2021; Bansal et al., 2022; Fan et al., 2025), for the CTM variants as for the RDT.
 
@@ -434,7 +434,7 @@ Web-text loss is dominated by tokens that need no extra computation, so this pla
 
 Both models are at their tuned learning rates. CTsqS was tuned in the same grid (3e-4, 1e-3, 2e-3) as Dans and CTsq, and 1e-3 is best for both.
 
-**Synchronization queries without the sink.** Plain CTsq at the same rate (1e-3) bound in 6 of 10 runs on seeds 5–14, against Dans's 1 of 10. Its tuning rule picked 2e-3 by a tie-break, where it bound in only 2 of 10 (Appendix A). **[Pending: CTsq at 1e-3 rerun fresh on all of seeds 5–24, the sink-free cell of a 2 × 2 design with Dans, DansS and CTsqS (rule F1).]**
+**Synchronization queries without the sink.** Plain CTsq at the same rate (1e-3) bound in 6 of 10 runs on seeds 5–14, against Dans's 1 of 10. Its tuning rule picked 2e-3 by a tie-break, where it bound in only 2 of 10 (Appendix A). Rerun fresh at 1e-3 on all of seeds 5–24 (below), it binds in 10 of 20.
 
 **Controls** (pre-registered; seeds 5–24, paired with the runs above; Holm-adjusted one-sided Fisher tests; Figure 2a):
 
@@ -446,19 +446,23 @@ Both models are at their tuned learning rates. CTsqS was tuned in the same grid 
 | DansT4 | Dans with a smaller tick sampler (mean 4, at most 16; evaluated at 4) | 5/20 | DansT4 > Dans | 0.20 | 0.20 |
 | Dans | – | 2/20 | – | – | – |
 | T8 | – | 19/20 | – | – | – |
-| CTsq | the synchronization query without the sink | [Pending] | CTsq > Dans (F1) | | |
-| CTsq0S | no accumulation over ticks: the previous tick's pair products alone | [Pending] | CTsqS > CTsq0S (A1) | | |
-| CTsqMS | a learned nonlinear feature in place of the products, accumulated | [Pending] | CTsqS > CTsqMS (A2) | | |
-| CTsqM0S | the same, not accumulated (an instantaneous query MLP) | [Pending] | CTsqS > CTsqM0S (A3) | | |
-| DansF | Dans with per-tick FiLM (a per-tick step embedding) | [Pending] | DansF > Dans (R1) | | |
-| DansT2 | Dans at a fixed 2 ticks | [Pending] | DansT2 > Dans (R2) | | |
+| CTsq | the synchronization query without the sink | 10/20 | CTsq > Dans (F1) | 0.021 | 0.005 |
+| CTsq0S | no accumulation over ticks: the previous tick's pair products alone | 11/20 | CTsqS > CTsq0S (A1) | 0.32 | 0.11 |
+| CTsqMS | a learned nonlinear feature in place of the products, accumulated | 1/20 | CTsqS > CTsqMS (A2) | < 0.001 | < 0.001 |
+| CTsqM0S | the same, not accumulated (an instantaneous query MLP) | 1/20 | CTsqS > CTsqM0S (A3) | < 0.001 | < 0.001 |
+| DansF | Dans with per-tick FiLM (a per-tick step embedding) | 4/20 | DansF > Dans (R1) | 0.33 | 0.37 |
+| DansT2 | Dans at a fixed 2 ticks (evaluated at 2) | 14/20 | DansT2 > Dans (R2) | < 0.001 | < 0.001 |
 
 The second-review cells (from CTsq down) are one pre-registered family, Holm-adjusted over its six tests. The gain is attributed to temporal second-order synchronization only if A1, A2 and A3 all hold. If A1 fails, it belongs to the pair products, not their accumulation. A simple RDT fix closes the gap if R1 or R2 holds and CTsqS does not bind more reliably than that cell.
 
 - **The gain is not the sink.**
 - **It is not an extra query pathway, or tick history as such.** It requires the second-order (pairwise-product) statistic.
 - **It is not a handicapped baseline.** A sampler better suited to width 128 does not rescue Dans.
-- Synchronization passes these three tests. Whether the gain needs accumulation over ticks, or products specifically, is the second-review family above.
+- Synchronization passes these three tests.
+- **It is not accumulation over ticks** (A1 fails). The previous tick's pair products alone bind in 11 of 20, against 15 of 20 with accumulation (one-sided p = 0.16). By the rule fixed before the runs, the gain is attributed to pairwise products of the state, not to their accumulation over ticks.
+- **It is the products, not any learned nonlinearity** (A2, A3 hold). A learned feature silu(W z) of the same width binds in 1 of 20, with or without accumulation.
+- **The sink is not needed** (F1 holds). The synchronization query alone binds in 10 of 20 against Dans's 2 of 20; with the sink, 15 of 20 (CTsqS against CTsq, two-sided p = 0.19).
+- **A simple RDT fix closes the gap** (R2 holds; CTsqS against DansT2, p = 0.5). Dans trained and evaluated at a fixed 2 ticks binds in 14 of 20. A per-tick step embedding does not (DansF, 4 of 20). The weakness CTsqS repairs is specific to Dans trained with many ticks at this width; DansT4 (mean 4 ticks, up to 16) binds in only 5 of 20, so it appears quickly as training ticks grow.
 - The plain Transformer still binds more often than CTsqS (19/20 against 15/20; two-sided p = 0.18).
 
 **The official CTM on the same task** (rules fixed before its runs).
@@ -481,7 +485,7 @@ The second-review cells (from CTsq down) are one pre-registered family, Holm-adj
 
 ![Figure 2](figures/fig3_binding.png)
 
-*Figure 2. Share of runs that learn key-value binding (query accuracy at least 90% on N 2–16), confirmatory seeds only. (a) Width 128, seeds 5–24: CTsqS, Dans and T8 from the confirmation and replication phases, the controls from their pre-registered phase. (b) Width 256, test seeds 5–14, each model at its tuned rate.*
+*Figure 2. Share of runs that learn key-value binding (query accuracy at least 90% on N 2–16), confirmatory seeds only, with Wilson 95% intervals. (a) Width 128, seeds 5–24: CTsqS, Dans and T8 from the confirmation and replication phases, the controls from their pre-registered phases (7 and 8). (b) Width 256, test seeds 5–14, each model at its tuned rate.*
 
 ![Figure 3](figures/fig5_time_to_bind.png)
 
@@ -514,7 +518,7 @@ The second-review cells (from CTsq down) are one pre-registered family, Holm-adj
 
 **Thinking longer.** On web text the output stops improving by about 8 ticks, although the state keeps moving. On controlled serial tasks, thinking longer pays when training ticks scale with the problem, for the RDT as much as for the CTM Transformer. This is the known behaviour of looped networks (Schwarzschild et al., 2021; Fan et al., 2025).
 
-**Where synchronization helps.** Our one robust advantage is in learning key-value binding at small width. Controls show it is not the sink, not an extra first-order query pathway, and not the baseline's sampler. **[Pending: whether it needs accumulation over ticks or the pair products specifically.]** The advantage is about finding the solution, not its quality. It shrinks with width and is absent once pretraining has formed in-context recall. A plain Transformer at the same width binds at least as reliably, so synchronization repairs a weakness of the small recurrent model rather than exceeding the Transformer. Probes show it acts during learning: bound models form the same kind of retrieval head with or without it, and no longer need it once bound.
+**What the binding result is.** Our one robust advantage is in learning key-value binding at small width, and the controls locate it precisely. It is not the sink, not an extra query pathway, not any learned nonlinearity, and not accumulation over ticks: a bilinear feature of the previous tick's state, in the attention query, is enough. It is also not a capability Dans lacks: trained at 2 ticks, Dans binds as reliably as CTsqS, while a mean-4 sampler does not rescue it. So the many-tick training that gives Dans its per-parameter language-modelling lead also makes binding hard to find at width 128, and a pair-product query works around that. The advantage is about finding the solution, not its quality. It shrinks with width and is absent once pretraining has formed in-context recall. A plain Transformer at the same width binds at least as reliably. Probes show the products act during learning: bound models form the same kind of retrieval head with or without them, and no longer need them once bound.
 
 **Limitations.**
 - **Scale and regime:** our language models are 14M and 47M non-embedding parameters at about 8 tokens per parameter, 2.5 times below the compute-optimal ratio. Over that range the CTM arms' gap to Dans does not change detectably, while Dans's per-parameter lead over the Transformer grows with size (0.018 to 0.056). We did not repeat the comparison at 1–2B tokens, which would take our two GPUs several weeks. The CTM's benefits, and recurrence's, may appear only with more data or more parameters.
@@ -530,7 +534,7 @@ The second-review cells (from CTsq down) are one pre-registered family, Holm-adj
 
 ## 7. Conclusion
 
-A Transformer can take on the Continuous Thought Machine's mechanisms in its own layers, exactly and at little extra cost, and it uses them. As merged here, at 50M parameters and 400M tokens, they do not improve on a well-tuned recurrent-depth Transformer at language modelling; they cost it 0.006–0.009 nats. That RDT's own advantage over a Transformer is per parameter: given the same compute, a Transformer trained on more tokens is far better. The behaviours we tested either belong to recurrence trained with enough ticks (solving harder inputs by thinking longer) or did not appear (certainty-based adaptive compute, better calibration). The clearest positive result is specific: second-order synchronization in the attention queries helps a small recurrent model learn key-value binding, an effect that survives controls for the sink, the extra pathway and the tick sampler, and fades with width and pretraining.
+A Transformer can take on the Continuous Thought Machine's mechanisms in its own layers, exactly and at little extra cost, and it uses them. As merged here, at 50M parameters and 400M tokens, they do not improve on a well-tuned recurrent-depth Transformer at language modelling; they cost it 0.006–0.009 nats. That RDT's own advantage over a Transformer is per parameter: given the same compute, a Transformer trained on more tokens is far better. The behaviours we tested either belong to recurrence trained with enough ticks (solving harder inputs by thinking longer) or did not appear (certainty-based adaptive compute, better calibration). The clearest positive result is narrow: a bilinear feature of the state in the attention query helps a small recurrent model trained with many ticks learn key-value binding. Accumulating it over ticks adds nothing detectable, training the same RDT at 2 ticks does as well, and the effect fades with width and pretraining.
 
 ---
 
@@ -568,7 +572,7 @@ A Transformer can take on the Continuous Thought Machine's mechanisms in its own
 | Algorithmic | Parity tick-scaling (sampler, more ticks, curriculum, four training changes, Leon mechanisms, NLM sizes) | Serial solution once in 40 sync-query runs; common with length-scaled ticks, for Dans and CTM alike |
 | Algorithmic | Reasoning in text, d704 (three experiments) | Only addition learned; no CTM win |
 | Recall | Comparison, confirmation, learning-rate check, replication | CTsqS binds more reliably than Dans (15/20 vs 2/20, confirmatory); plain CTsq not robust to tuning |
-| Recall | Controls: sink, first-order query, tick sampler | The gain is second-order synchronization's |
+| Recall | Controls: sink, first-order query, tick sampler | Not the sink, the first-order pathway or a mean-4 sampler |
 | Recall | Width 256 | Does not hold (9/10 vs 6/10) |
 | Recall | Probes: sync-query use (P1), retrieval precursor (P2) | Bound solution does not need the sync query; small early attention tilt (p = 0.004) that does not predict which runs bind |
 | Recall | In text, and its emergence, d704 | Both at ceiling |
@@ -583,7 +587,7 @@ A Transformer can take on the Continuous Thought Machine's mechanisms in its own
 | LM | CTM loss with truncated backpropagation: pilots, then two seeds (second review) | [Pending] |
 | LM | LAMBADA and BLiMP (second review) | [Pending] |
 | LM | Real early exit (second review) | [Pending] |
-| Recall | Phase 8: CTsq without sink; no accumulation; learned query feature; DansF, DansT2 (second review) | [Pending] |
+| Recall | Phase 8: CTsq without sink; no accumulation; learned query feature; DansF, DansT2 (second review) | Gain belongs to pairwise products, not accumulation over ticks (CTsq0S 11/20 vs CTsqS 15/20); learned features 1/20; sink not needed (CTsq 10/20); Dans at 2 ticks closes the gap (14/20) |
 
 ## Appendix C. Pre-registration
 

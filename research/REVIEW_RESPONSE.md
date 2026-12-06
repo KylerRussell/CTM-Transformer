@@ -106,6 +106,15 @@ comparison. Not run: the 1-2B-token rerun (stated as a limitation), DeltaNet/Mam
   CTM-loss pilots with truncated backprop (k = 8, 4; CTM + final-tick, k = 8), the best passing one at 400M tokens on two
   seeds; T67 (67 layers, Dans's training FLOPs on the same 400M tokens), lr grid + five seeds.
 
+## Results
+- **Recall phase 8 (2026-12-06; `recall_memory/CONTROL2.md`):** F1 holds (CTsq 10/20 vs Dans 2/20, Holm 0.021); A1 fails
+  (CTsqS 15/20 vs CTsq0S 11/20, Holm 0.32): the gain belongs to pairwise products of the state, not accumulation over
+  ticks; A2, A3 hold (learned feature 1/20, with or without accumulation); R1 fails (DansF 4/20); R2 holds (DansT2
+  14/20, Holm 0.0005) and CTsqS does not beat it (p = 0.5): a simple RDT fix closes the gap. Paper rewritten to match.
+- **19 recall runs lost to OOM (2026-12-04)** when I co-scheduled the benchmark scorer on GPU 1; relaunched, all complete.
+- **CTsqLT4 pilot crashed (2026-12-06):** truncated backprop + checkpointing under bf16 autocast raised CheckpointError;
+  fixed by turning the autocast cast cache off for backprop_steps runs only (7b4abc2); pilot rerun.
+
 ## Analyses on existing data
 - Paired-by-seed tests as a secondary analysis (d704 and d384); results under a +-0.005 margin; the LM comparison on
   fresh seeds 3-5 only (separating reused runs); binomial 95% intervals on Figure 3.

@@ -76,14 +76,20 @@ def fig3_binding():
     w128={}
     for c in ('T8','Dans','CTsqS'):w128[c]=[ld(f'confirm_{c}_cur_seed{s}.json') for s in range(5,15)]+[ld(f'replicate_{c}_cur_seed{s}.json') for s in range(15,25)]
     for c in ('DansS','DansT4','CTsq1S'):w128[c]=[ld(f'control_{c}_cur_seed{s}.json') for s in range(5,25)]
+    for c in ('CTsq','CTsq0S','CTsqMS','CTsqM0S','DansF','DansT2'):w128[c]=[ld(f'control2_{c}_cur_seed{s}.json') for s in range(5,25)]  # phase 8 (second review)
     best=json.loads((M/'BEST_LR_W256.json').read_text());w256={c:[ld(f'w256test_{c}_cur_lr{best[c]:g}_seed{s}.json') for s in range(5,15)] for c in ('T8','Dans','CTsqS')}
     k=lambda rs:sum(r['id']>=90 for r in rs)
-    names={'T8':'8-layer\nTransformer','Dans':'Dans','DansT4':'Dans,\nsmall ticks','DansS':'Dans +\nsink','CTsq1S':'first-order\nquery + sink','CTsqS':'CTsqS'}
-    fig,(ax,bx)=plt.subplots(1,2,figsize=(8.6,3.5),gridspec_kw={'width_ratios':[2,1]})
-    for a,data,order,color,title in ((ax,w128,('T8','Dans','DansT4','DansS','CTsq1S','CTsqS'),BLUE,'(a) Width 128, seeds 5-24'),(bx,w256,('T8','Dans','CTsqS'),ORANGE,'(b) Width 256, seeds 5-14')):
-        ys=[100*k(data[c])/len(data[c]) for c in order];a.bar(range(len(order)),ys,width=0.62,color=color,edgecolor=SURFACE,linewidth=1.5)
-        for i,c in enumerate(order):a.text(i,ys[i]+2,f'{k(data[c])}/{len(data[c])}',ha='center',va='bottom',color=TEXT2,fontsize=8)
-        a.set_xticks(range(len(order)));a.set_xticklabels([names[c] for c in order],fontsize=7.5);a.set_ylim(0,108);a.set_yticks([0,25,50,75,100]);a.grid(axis='x',visible=False)
+    names={'T8':'T8','Dans':'Dans','DansT4':'Dans\nmean 4\nticks','DansT2':'Dans\n2 ticks','DansF':'Dans\n+ FiLM','DansS':'Dans\n+ sink','CTsq1S':'first-\norder\n+ sink',
+           'CTsqMS':'learned\nfeature\n+ sink','CTsqM0S':'learned,\ninstant\n+ sink','CTsq0S':'products,\ninstant\n+ sink','CTsq':'CTsq\n(no sink)','CTsqS':'CTsqS'}
+    def wilson(x,n,z=1.96):
+        p=x/n;c=(p+z*z/(2*n))/(1+z*z/n);h=z*((p*(1-p)/n+z*z/(4*n*n))**0.5)/(1+z*z/n);return 100*(c-h),100*(c+h)
+    fig,(ax,bx)=plt.subplots(1,2,figsize=(11.4,3.9),gridspec_kw={'width_ratios':[3.2,1]})
+    for a,data,order,color,title in ((ax,w128,('T8','Dans','DansT4','DansT2','DansF','DansS','CTsq1S','CTsqMS','CTsqM0S','CTsq0S','CTsq','CTsqS'),BLUE,'(a) Width 128, seeds 5-24'),(bx,w256,('T8','Dans','CTsqS'),ORANGE,'(b) Width 256, seeds 5-14')):
+        ys=[100*k(data[c])/len(data[c]) for c in order];ci=[wilson(k(data[c]),len(data[c])) for c in order]
+        a.bar(range(len(order)),ys,width=0.62,color=color,edgecolor=SURFACE,linewidth=1.5)
+        a.errorbar(range(len(order)),ys,yerr=[[y-lo for y,(lo,_) in zip(ys,ci)],[hi-y for y,(_,hi) in zip(ys,ci)]],fmt='none',ecolor=TEXT2,elinewidth=0.9,capsize=2.5)
+        for i,c in enumerate(order):a.text(i,ci[i][1]+2,f'{k(data[c])}/{len(data[c])}',ha='center',va='bottom',color=TEXT2,fontsize=7.5)
+        a.set_xticks(range(len(order)));a.set_xticklabels([names.get(c,c) for c in order],fontsize=7);a.set_ylim(0,115);a.set_yticks([0,25,50,75,100]);a.grid(axis='x',visible=False)
         a.set_title(title,fontsize=9.5,color=TEXT,loc='left')
     ax.set_ylabel('Runs that learn the binding (%)');save(fig,'fig3_binding')
     return {c:k(v) for c,v in w128.items()}
