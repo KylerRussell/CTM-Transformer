@@ -21,7 +21,7 @@ On LAMBADA and BLiMP the CTM arms are level with Dans (within ±0.3 points), and
 
 Held-out loss stops improving by about 8 ticks in every recurrent model, although the state keeps changing by about 0.2% per tick. Warm-starting the mechanisms instead of zero-initializing them changes the loss by at most 0.001 nats. At a second size (14M parameters) the comparison with Dans is inconclusive, because seed-to-seed variation is five times larger there. **[Pending: the neuron-level-model arm tuned on five seeds; a Transformer matched to Dans's training FLOPs on the same tokens; LAMBADA and BLiMP.]**
 
-**The CTM's training claims**, as merged here: certainty is not a usable stopping signal, calibration does not distinguish the models, and the CTM loss destabilizes the recurrence. **[Pending: real early exit with frozen states; the CTM loss with truncated backpropagation.]**
+**The CTM's training claims**, as merged here: certainty is not a usable stopping signal, even with real exits that freeze a token's state (about 28 ticks to reach the loss that a convergence exit reaches in 4, for every model), calibration does not distinguish the models, and the CTM loss destabilizes the recurrence. **[Pending: the CTM loss with truncated backpropagation.]**
 
 **Key-value binding: an effect of pairwise products, which a simpler RDT fix matches.** At width 128, synchronization-driven queries with an attention sink (CTsqS) learn key-value binding in 15 of 20 confirmatory runs, against 2 of 20 for Dans (p = 3 × 10⁻⁵). Pre-registered controls locate the effect:
 - it does not need the sink: the synchronization query alone binds in 10 of 20;
@@ -398,9 +398,9 @@ The collapse may be specific to our additive, normalized-state recurrence. **[Pe
 
 Web-text loss is dominated by tokens that need no extra computation, so this plateau need not hold on reasoning tasks or at larger scale, where Huginn reports gains (Geiping et al., 2025).
 
-**Adaptive compute and calibration.** The exits below are simulated from full passes. Every tick is run for every position, and an exit tick sets only which tick's readout a token uses. Later tokens still attend to every position's later-tick keys, so the savings are hypothetical. **[Pending: real exits. One tick-synchronous pass freezes each position once it meets the exit criterion, so later positions read only states that were paid for, and a position's compute is its exit tick.]**
-- **Convergence exit** stops a token once its prediction changes little between ticks. It reaches the 16-tick loss at a mean of about 3.8 ticks, equally for Dans and every CTM variant.
-- **The CTM's certainty threshold** needs about 27 ticks to reach the same loss. On language modelling, certainty is not a usable stopping signal, for the CTM Transformer or for Dans.
+**Adaptive compute and calibration.** The exits are real (rules fixed before scoring; `research/results/lm_real_exit/LM_REAL_EXIT.md`). One tick-synchronous pass, up to 32 ticks, tests every position after each tick and freezes any position that meets the exit criterion. Later positions then read only states that were paid for, and a position's compute is its exit tick. A threshold that is never met reproduces the fixed 32-tick pass exactly, and one that is always met reproduces the 1-tick pass. Earlier drafts simulated exits from full passes, in which later tokens still attended to exited positions' later ticks; the real convergence exits need 0.04–0.09 ticks more than that simulation gave (two seeds), and real certainty exits about 0.9 more (27.6 against 26.7).
+- **Convergence exit** stops a token once its prediction changes little between ticks (KL from the previous tick below ε). It comes within 0.01 nats of the 16-tick loss at a mean of 3.83 ticks for Dans, 3.97 for CTsq and 3.95 for CTsqS, against 5 ticks for a fixed budget. By the pre-registered rule, neither CTM arm uses ticks more efficiently than Dans (Holm p = 1.0).
+- **The CTM's certainty threshold** needs about 27.6 ticks to reach the same loss, in every model. At a mean of 4 ticks it is 0.24–0.28 nats worse than simply running 4 ticks (rule: usable within 0.02). On language modelling, certainty is not a usable stopping signal, for the CTM Transformer or for Dans.
 - **Calibration:** token-level expected calibration error (Guo et al., 2017) is 0.004–0.007 at 16 ticks for every model, including T8. It does not distinguish the models.
 - **Selective prediction** (rules fixed before scoring): how well a token's confidence separates right from wrong top-1 predictions, measured as AUROC (five seeds; T8x three).
   - Max-probability AUROC is 0.8179 for Dans, 0.8179 for CTsq and 0.8176 for CTsqS. By the pre-registered rules, neither CTM arm differs from Dans (Holm p ≥ 0.2), and neither comes near the 0.005 margin.
@@ -601,7 +601,7 @@ A Transformer can take on the Continuous Thought Machine's mechanisms in its own
 | LM | T67, Dans's training FLOPs on the same tokens (second review) | [Pending] |
 | LM | CTM loss with truncated backpropagation: pilots, then two seeds (second review) | [Pending] |
 | LM | LAMBADA and BLiMP (second review) | CTsq, CTsqS do not differ from Dans (all Holm p = 1.0); Dans ahead of T8; T8x far ahead |
-| LM | Real early exit (second review) | [Pending] |
+| LM | Real early exit (second review) | Convergence exit: 3.8–4.0 ticks for every arm, CTM arms not more efficient (Holm p = 1.0); certainty not usable (+0.24 to +0.28 nats at 4 ticks) |
 | Recall | Phase 8: CTsq without sink; no accumulation; learned query feature; DansF, DansT2 (second review) | Gain belongs to pairwise products, not accumulation over ticks (CTsq0S 11/20 vs CTsqS 15/20); learned features 1/20; sink not needed (CTsq 10/20); Dans at 2 ticks closes the gap (14/20) |
 
 ## Appendix C. Pre-registration
