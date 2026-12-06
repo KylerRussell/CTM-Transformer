@@ -1,0 +1,100 @@
+probe_CTsqS_cur_seed5 unbound {'1000': 0.015, '10000': 0.018}
+probe_Dans_cur_seed5 unbound {'1000': 0.009, '10000': 0.019}
+probe_CTsqS_cur_seed6 bound {'1000': 0.028, '10000': 0.918}
+probe_Dans_cur_seed6 unbound {'1000': 0.01, '10000': 0.013}
+probe_CTsqS_cur_seed7 bound {'1000': 0.016, '10000': 0.322}
+probe_Dans_cur_seed7 unbound {'1000': 0.015, '10000': 0.021}
+probe_CTsqS_cur_seed8 bound {'1000': 0.016, '10000': 0.103}
+probe_Dans_cur_seed8 unbound {'1000': 0.01, '10000': 0.019}
+probe_CTsqS_cur_seed9 bound {'1000': 0.009, '10000': 0.907}
+probe_Dans_cur_seed9 bound {'1000': 0.005, '10000': 0.459}
+probe_CTsqS_cur_seed10 bound {'1000': 0.015, '10000': 0.095}
+probe_Dans_cur_seed10 unbound {'1000': 0.013, '10000': 0.019}
+probe_CTsqS_cur_seed11 unbound {'1000': 0.014, '10000': 0.022}
+probe_Dans_cur_seed11 unbound {'1000': 0.008, '10000': 0.013}
+probe_CTsqS_cur_seed12 bound {'1000': 0.013, '10000': 0.913}
+probe_Dans_cur_seed12 unbound {'1000': 0.009, '10000': 0.014}
+probe_CTsqS_cur_seed13 unbound {'1000': 0.018, '10000': 0.01}
+probe_Dans_cur_seed13 unbound {'1000': 0.012, '10000': 0.02}
+probe_CTsqS_cur_seed14 bound {'1000': 0.012, '10000': 0.18}
+probe_Dans_cur_seed14 unbound {'1000': 0.019, '10000': 0.018}
+probe_CTsqS_cur_seed15 bound {'1000': 0.007, '10000': 0.572}
+probe_Dans_cur_seed15 bound {'1000': 0.005, '10000': 0.915}
+probe_CTsqS_cur_seed16 bound {'1000': 0.015, '10000': 0.665}
+probe_Dans_cur_seed16 unbound {'1000': 0.003, '10000': 0.003}
+probe_CTsqS_cur_seed17 bound {'1000': 0.012, '10000': 0.95}
+probe_Dans_cur_seed17 unbound {'1000': 0.011, '10000': 0.016}
+probe_CTsqS_cur_seed18 unbound {'1000': 0.015, '10000': 0.019}
+probe_Dans_cur_seed18 unbound {'1000': 0.015, '10000': 0.014}
+probe_CTsqS_cur_seed19 bound {'1000': 0.01, '10000': 0.01}
+probe_Dans_cur_seed19 unbound {'1000': 0.007, '10000': 0.019}
+probe_CTsqS_cur_seed20 bound {'1000': 0.009, '10000': 0.687}
+probe_Dans_cur_seed20 unbound {'1000': 0.004, '10000': 0.013}
+probe_CTsqS_cur_seed21 unbound {'1000': 0.015, '10000': 0.022}
+probe_Dans_cur_seed21 unbound {'1000': 0.017, '10000': 0.019}
+probe_CTsqS_cur_seed22 bound {'1000': 0.044, '10000': 0.458}
+probe_Dans_cur_seed22 unbound {'1000': 0.009, '10000': 0.021}
+probe_CTsqS_cur_seed23 bound {'1000': 0.016, '10000': 0.918}
+probe_Dans_cur_seed23 unbound {'1000': 0.002, '10000': 0.004}
+probe_CTsqS_cur_seed24 bound {'1000': 0.007, '10000': 0.007}
+probe_Dans_cur_seed24 unbound {'1000': 0.004, '10000': 0.295}
+control_DansS_cur_seed5 unbound {'10000': 0.019}
+control_DansS_cur_seed6 unbound {'10000': 0.012}
+control_DansS_cur_seed7 unbound {'10000': 0.019}
+control_DansS_cur_seed8 unbound {'10000': 0.017}
+control_DansS_cur_seed9 unbound {'10000': 0.008}
+control_DansS_cur_seed10 unbound {'10000': 0.019}
+control_DansS_cur_seed11 unbound {'10000': 0.012}
+control_DansS_cur_seed12 unbound {'10000': 0.012}
+control_DansS_cur_seed13 unbound {'10000': 0.019}
+control_DansS_cur_seed14 unbound {'10000': 0.013}
+control_DansS_cur_seed15 unbound {'10000': 0.013}
+control_DansS_cur_seed16 unbound {'10000': 0.006}
+control_DansS_cur_seed17 unbound {'10000': 0.019}
+control_DansS_cur_seed18 unbound {'10000': 0.029}
+control_DansS_cur_seed19 unbound {'10000': 0.018}
+control_DansS_cur_seed20 unbound {'10000': 0.006}
+control_DansS_cur_seed21 unbound {'10000': 0.019}
+control_DansS_cur_seed22 bound {'10000': 0.92}
+control_DansS_cur_seed23 unbound {'10000': 0.002}
+control_DansS_cur_seed24 unbound {'10000': 0.011}
+control_CTsq1S_cur_seed5 bound {'10000': 0.733}
+control_CTsq1S_cur_seed6 bound {'10000': 0.916}
+control_CTsq1S_cur_seed7 unbound {'10000': 0.017}
+control_CTsq1S_cur_seed8 unbound {'10000': 0.019}
+control_CTsq1S_cur_seed9 bound {'10000': 0.945}
+control_CTsq1S_cur_seed10 unbound {'10000': 0.02}
+control_CTsq1S_cur_seed11 unbound {'10000': 0.018}
+control_CTsq1S_cur_seed12 unbound {'10000': 0.019}
+control_CTsq1S_cur_seed13 unbound {'10000': 0.019}
+control_CTsq1S_cur_seed14 unbound {'10000': 0.019}
+control_CTsq1S_cur_seed15 unbound {'10000': 0.027}
+control_CTsq1S_cur_seed16 unbound {'10000': 0.02}
+control_CTsq1S_cur_seed17 unbound {'10000': 0.018}
+control_CTsq1S_cur_seed18 unbound {'10000': 0.018}
+control_CTsq1S_cur_seed19 unbound {'10000': 0.019}
+control_CTsq1S_cur_seed20 unbound {'10000': 0.019}
+control_CTsq1S_cur_seed21 unbound {'10000': 0.02}
+control_CTsq1S_cur_seed22 unbound {'10000': 0.019}
+control_CTsq1S_cur_seed23 unbound {'10000': 0.015}
+control_CTsq1S_cur_seed24 unbound {'10000': 0.02}
+control_DansT4_cur_seed5 unbound {'10000': 0.02}
+control_DansT4_cur_seed6 unbound {'10000': 0.018}
+control_DansT4_cur_seed7 unbound {'10000': 0.02}
+control_DansT4_cur_seed8 unbound {'10000': 0.018}
+control_DansT4_cur_seed9 unbound {'10000': 0.014}
+control_DansT4_cur_seed10 bound {'10000': 0.233}
+control_DansT4_cur_seed11 unbound {'10000': 0.011}
+control_DansT4_cur_seed12 unbound {'10000': 0.019}
+control_DansT4_cur_seed13 unbound {'10000': 0.025}
+control_DansT4_cur_seed14 unbound {'10000': 0.019}
+control_DansT4_cur_seed15 unbound {'10000': 0.02}
+control_DansT4_cur_seed16 bound {'10000': 0.937}
+control_DansT4_cur_seed17 unbound {'10000': 0.018}
+control_DansT4_cur_seed18 unbound {'10000': 0.017}
+control_DansT4_cur_seed19 unbound {'10000': 0.02}
+control_DansT4_cur_seed20 bound {'10000': 0.019}
+control_DansT4_cur_seed21 bound {'10000': 0.184}
+control_DansT4_cur_seed22 bound {'10000': 0.908}
+control_DansT4_cur_seed23 unbound {'10000': 0.019}
+control_DansT4_cur_seed24 unbound {'10000': 0.014}

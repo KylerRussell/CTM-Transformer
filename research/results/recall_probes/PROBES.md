@@ -49,9 +49,29 @@ Protocol and rules: `scripts/recall_probes.py`.
 |---|---:|---:|---:|
 | CTsqS | 0.514 (15) | 0.018 (5) | 0.069 |
 | Dans | 0.687 (2) | 0.031 (18) | 0.255 |
-| DansS | 0.920 (1) | 0.014 (19) | 0.220 |
-| CTsq1S | 0.864 (3) | 0.019 (17) | 0.167 |
+| DansS | 0.920 (2) | 0.014 (38) | 0.220 |
+| CTsq1S | 0.864 (6) | 0.019 (34) | 0.167 |
 | DansT4 | 0.456 (5) | 0.018 (15) | 0.109 |
 - CTsqS, update 1000: logit advantage at the retrieval head, ordinary 0.09, synchronization 0.07; retrieval 0.014, without the synchronization query 0.011
 - CTsqS, update 10000: logit advantage at the retrieval head, ordinary 22.23, synchronization 14.10; retrieval 0.507, without the synchronization query 0.469
+- CTsq1S, update 1000: logit advantage at the retrieval head, ordinary 0.14, synchronization 0.18; retrieval 0.017, without the synchronization query 0.013
 - CTsq1S, update 10000: logit advantage at the retrieval head, ordinary 4.92, synchronization 5.13; retrieval 0.146, without the synchronization query 0.121
+
+## Second review: the update-1,000 retrieval score of every cell (reported; one-sided Mann-Whitney)
+
+| Cell | Mean | > Dans, p | < CTsqS, p |
+|---|---:|---:|---:|
+| CTsqS | 0.0154 | 0.0042 | nan |
+| Dans | 0.0093 | nan | 0.0042 |
+| DansS | 0.0097 | 0.4623 | 0.0015 |
+| CTsq1S | 0.0177 | 0.0001 | 0.9717 |
+| CTsq | 0.0157 | 0.0002 | 0.9140 |
+| CTsq0S | 0.0194 | 0.0009 | 0.7548 |
+| CTsqMS | 0.0200 | 0.0000 | 0.9980 |
+| CTsqM0S | 0.0196 | 0.0000 | 0.9976 |
+| DansF | 0.0116 | 0.6118 | 0.0028 |
+| DansT2 | 0.0278 | 0.0000 | 0.9988 |
+
+- **The sink as the source of CTsqS's early tilt (rule):** CTsqS 0.0154 against DansS 0.0097, p = 0.0015: the sink is not the source
+- Reproduction, DansS: outcome as in phase 7 in 20 of 20 seeds
+- Reproduction, CTsq1S: outcome as in phase 7 in 20 of 20 seeds

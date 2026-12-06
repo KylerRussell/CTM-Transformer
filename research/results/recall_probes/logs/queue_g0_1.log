@@ -1,0 +1,9 @@
+run CTsqS 5 gpu 0 Fri Nov 27 12:47:57 2026
+probe_CTsqS_cur_seed5 15308s stopped 10000 to90 None id 31.7 ood {'16': 16.7, '32': 16.7, '64': 16.7}
+run Dans 13 gpu 0 Fri Nov 27 17:03:26 2026
+probe_Dans_cur_seed13 11280s stopped 10000 to90 None id 32.1 ood {'16': 15.3, '32': 15.4, '64': 15.4}
+run CTsqS 18 gpu 0 Fri Nov 27 20:11:40 2026
+probe_CTsqS_cur_seed18 15032s stopped 10000 to90 None id 30.2 ood {'16': 16.0, '32': 16.0, '64': 15.9}
+run CTsqS 24 gpu 0 Sat Nov 28 00:22:31 2026
+probe_CTsqS_cur_seed24 14846s stopped 10000 to90 4000 id 100.0 ood {'16': 77.7, '32': 77.7, '64': 77.7}
+queue empty Sat Nov 28 04:30:14 2026

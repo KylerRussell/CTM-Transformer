@@ -17,6 +17,8 @@ We merge them into the Transformer's own components, rather than attaching a CTM
 - spending Dans's training compute on 8.4 times the tokens instead, the same 8-layer Transformer is 0.41 nats better than Dans;
 - at Dans's 4-tick compute, a 20-layer Transformer is 0.014 nats better than Dans at 4 ticks.
 
+On LAMBADA and BLiMP the CTM arms are level with Dans (within ±0.3 points), and the language-modelling ordering of the baselines carries over.
+
 Held-out loss stops improving by about 8 ticks in every recurrent model, although the state keeps changing by about 0.2% per tick. Warm-starting the mechanisms instead of zero-initializing them changes the loss by at most 0.001 nats. At a second size (14M parameters) the comparison with Dans is inconclusive, because seed-to-seed variation is five times larger there. **[Pending: the neuron-level-model arm tuned on five seeds; a Transformer matched to Dans's training FLOPs on the same tokens; LAMBADA and BLiMP.]**
 
 **The CTM's training claims**, as merged here: certainty is not a usable stopping signal, calibration does not distinguish the models, and the CTM loss destabilizes the recurrence. **[Pending: real early exit with frozen states; the CTM loss with truncated backpropagation.]**
@@ -298,7 +300,19 @@ The screens are compared with the five-seed Dans mean without a test.
 
 **The neuron-level models as a first-class arm.** CTnlm was the best screened CTM variant (3.572, two seeds at 2e-3), but untuned. **[Pending: CTnlm on a learning-rate grid and five seeds, under the same rules; CTnlm16, with a 16-tick history, on two seeds.]**
 
-**Downstream benchmarks.** **[Pending: LAMBADA last-word accuracy and BLiMP minimal-pair accuracy for every five-seed arm.]**
+**Downstream benchmarks** (rules fixed before scoring; `research/results/lm_benchmarks/LM_BENCHMARKS.md`). LAMBADA (OpenAI test set, 5,153 passages): the last word counts as right only if every one of its tokens is the top-1 prediction. BLiMP (67,000 minimal pairs): a pair counts as right if the grammatical sentence gets the higher log-probability. Recurrent models run at 16 ticks.
+
+| Arm | Seeds | LAMBADA accuracy (%) | LAMBADA NLL | BLiMP accuracy (%) |
+|---|---:|---:|---:|---:|
+| Dans | 5 | 13.17 | 6.761 | 75.34 |
+| CTsq | 5 | 13.45 | 6.772 | 75.50 |
+| CTsqS | 5 | 13.13 | 6.751 | 75.35 |
+| T8 | 5 | 12.08 | 7.001 | 73.93 |
+| T20 | 5 | 12.41 | 6.798 | 75.44 |
+| T8x | 3 | 24.08 | 4.851 | 78.60 |
+
+- **The CTM arms do not differ from Dans** on either benchmark. CTsq: +0.29 points on LAMBADA (95% CI −0.32 to +0.89) and +0.16 on BLiMP (−0.91 to +1.24). CTsqS: −0.03 (−0.90 to +0.84) and +0.01 (−1.19 to +1.22). All four Holm p = 1.0. The held-out losses differ by 0.006–0.009 nats, too little to show at five seeds.
+- **The language-modelling ordering carries over.** Dans is ahead of T8 (LAMBADA −1.08 points for T8, p = 0.063; BLiMP −1.41, p = 0.017). T20 is level on BLiMP and 0.76 points behind on LAMBADA (p = 0.043). The compute-matched T8x is far ahead (+10.9 and +3.3 points), as its 0.41-nat loss lead predicts.
 
 **A second size** (rules fixed before the runs). We repeated the comparison at d384 (§4): 14.2M non-embedding parameters (0.30×) and 120M tokens, the same tokens per parameter. Every arm had its own learning-rate grid, with no default rate, and five seeds; the same rules apply.
 
@@ -481,7 +495,7 @@ The second-review cells (from CTsq down) are one pre-registered family, Holm-adj
 - **Binding is the formation of a retrieval head.** In bound runs of every cell, one head at the query puts most of its attention on the matching value (mean score 0.46–0.92 per cell at the final weights); in unbound runs no head does (0.01–0.03). The all-or-nothing outcomes have an all-or-nothing mechanism.
 - **The bound solution does not need synchronization (P1).** Removing the synchronization query at evaluation moves bound CTsqS runs from 100.0% to 99.2%. The query supplies about 40% of the matching value's logit advantage at the retrieval head, but the ordinary query alone suffices. Synchronization helps the model find the solution and is not part of it, which fits bound runs generalizing equally whatever the model.
 - **A small early difference (P2).** At update 1,000, while every run is still at chance, CTsqS's retrieval score is higher than Dans's (0.015 against 0.009; one-sided Mann–Whitney p = 0.004). Removing the synchronization query at evaluation narrows it (0.014 to 0.011). The pre-registered rule holds, but the difference is small, and it does not pick out the CTsqS runs that will bind (AUROC 0.32). It is a general tilt of CTsqS's attention towards the matching value, not an early sign of a particular run's success. Bound and unbound CTsqS runs separate from update 1,250, when the retrieval head starts to grow.
-- **[Pending: the same snapshots for DansS, CTsq1S and every second-review cell, so the early tilt can be separated from the sink (CTsqS against DansS at update 1,000) and compared across the controls.]**
+- **The early tilt is not the cause of binding** (snapshots of every control cell; `research/results/recall_probes/PROBES.md`). It does not come from the sink: CTsqS's update-1,000 score is above DansS's (0.015 against 0.010, p = 0.002, the pre-registered rule). But it appears in every cell with an extra query pathway, including cells that almost never bind: the first-order query (0.018; binds 3/20), the learned features (0.020 each; 1/20) and the instantaneous products (0.019; 11/20). Dans at 2 ticks shows the largest tilt (0.028; 14/20), and DansF none (0.012; 4/20). So the tilt marks an extra or shorter route to the attention queries, not a sign that binding will follow. What separates the products from the learned feature lies later, in whether a retrieval head forms. The retrained DansS and CTsq1S runs reproduced their phase-7 outcomes in 20 of 20 seeds.
 
 ![Figure 2](figures/fig3_binding.png)
 
@@ -575,6 +589,7 @@ A Transformer can take on the Continuous Thought Machine's mechanisms in its own
 | Recall | Controls: sink, first-order query, tick sampler | Not the sink, the first-order pathway or a mean-4 sampler |
 | Recall | Width 256 | Does not hold (9/10 vs 6/10) |
 | Recall | Probes: sync-query use (P1), retrieval precursor (P2) | Bound solution does not need the sync query; small early attention tilt (p = 0.004) that does not predict which runs bind |
+| Recall | Probes of every control cell (second review) | Tilt not from the sink (p = 0.002), but present in every extra-query cell, binding or not: not a cause |
 | Recall | In text, and its emergence, d704 | Both at ceiling |
 | Recall | Harder in text (reassigned keys, up to 96 assignments; five base models per arm) | No difference (CTsqS − Dans OOD +0.5 points, 95% CI −4.0 to +5.1); T8 level |
 | Recall | Two-hop | Not learnable by any model |
@@ -585,7 +600,7 @@ A Transformer can take on the Continuous Thought Machine's mechanisms in its own
 | LM | CTnlm: lr grid and five seeds; CTnlm16 (second review) | [Pending] |
 | LM | T67, Dans's training FLOPs on the same tokens (second review) | [Pending] |
 | LM | CTM loss with truncated backpropagation: pilots, then two seeds (second review) | [Pending] |
-| LM | LAMBADA and BLiMP (second review) | [Pending] |
+| LM | LAMBADA and BLiMP (second review) | CTsq, CTsqS do not differ from Dans (all Holm p = 1.0); Dans ahead of T8; T8x far ahead |
 | LM | Real early exit (second review) | [Pending] |
 | Recall | Phase 8: CTsq without sink; no accumulation; learned query feature; DansF, DansT2 (second review) | Gain belongs to pairwise products, not accumulation over ticks (CTsq0S 11/20 vs CTsqS 15/20); learned features 1/20; sink not needed (CTsq 10/20); Dans at 2 ticks closes the gap (14/20) |
 
