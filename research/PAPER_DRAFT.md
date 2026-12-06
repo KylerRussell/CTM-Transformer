@@ -21,7 +21,7 @@ On LAMBADA and BLiMP the CTM arms are level with Dans (within ±0.3 points), and
 
 Held-out loss stops improving by about 8 ticks in every recurrent model, although the state keeps changing by about 0.2% per tick. Warm-starting the mechanisms instead of zero-initializing them changes the loss by at most 0.001 nats. At a second size (14M parameters) the comparison with Dans is inconclusive, because seed-to-seed variation is five times larger there. **[Pending: the neuron-level-model arm tuned on five seeds; a Transformer matched to Dans's training FLOPs on the same tokens; LAMBADA and BLiMP.]**
 
-**The CTM's training claims**, as merged here: certainty is not a usable stopping signal, even with real exits that freeze a token's state (about 28 ticks to reach the loss that a convergence exit reaches in 4, for every model), calibration does not distinguish the models, and the CTM loss destabilizes the recurrence. **[Pending: the CTM loss with truncated backpropagation.]**
+**The CTM's training claims**, as merged here: certainty is not a usable stopping signal, even with real exits that freeze a token's state (about 28 ticks to reach the loss that a convergence exit reaches in 4, for every model), calibration does not distinguish the models, and the CTM loss destabilizes the recurrence; backpropagating through the last 4 or 8 ticks only does not make it trainable at the pace of the final-tick loss.
 
 **Key-value binding: an effect of pairwise products, which a simpler RDT fix matches.** At width 128, synchronization-driven queries with an attention sink (CTsqS) learn key-value binding in 15 of 20 confirmatory runs, against 2 of 20 for Dans (p = 3 × 10⁻⁵). Pre-registered controls locate the effect:
 - it does not need the sink: the synchronization query alone binds in 10 of 20;
@@ -370,7 +370,15 @@ In each case:
 
 The gradient through ticks 2 and later is 30–200 times larger than in a healthy model. Stopping the CTM loss's gradient at each tick's state (CTsqLD) ends the instability, which identifies the per-tick gradient into the recurrence as the cause. It costs 0.27 nats (3.840 against 3.574), and it does not make certainty a usable stopping signal.
 
-The collapse may be specific to our additive, normalized-state recurrence. **[Pending: the standard stabilizer, backpropagation through the last 8 or 4 ticks only (as in Huginn), in three 200-update pilots under the same pilot rule; a passing pilot runs at 400M tokens on two seeds, and its certainty is tested as a stopping signal.]** Until then, our conclusions about certainty concern models trained with the final-tick cross-entropy, or with the detached CTM loss.
+The collapse may be specific to our additive, normalized-state recurrence. **Truncated backpropagation does not rescue it** (rules fixed before the runs; `research/results/lm_review2/LM_REVIEW2.md`). We tried the standard stabilizer for deep recurrence, backpropagating through the last k ticks only (as in Huginn), in three 200-update pilots under the same pilot rule: training loss over updates 191–200 within 0.1 of CTsq's (5.394, same seed and tick counts), and no gradient norm above 10 after update 100.
+
+| Pilot | Train loss, updates 191–200 | Max gradient norm after 100 | Passes |
+|---|---:|---:|---|
+| CTM loss, k = 8 | 7.041 | 16.9 | no |
+| CTM loss, k = 4 | 7.296 | 1.5 | no |
+| mean of CTM and final-tick loss, k = 8 | 5.929 | 1.5 | no |
+
+Truncation to 4 ticks keeps the gradients bounded, but the model barely learns. The mixed loss with k = 8 is stable and learns, but is 0.54 nats behind CTsq at update 200. No pilot passes, so none was run at 400M tokens. Our conclusions about certainty therefore concern models trained with the final-tick cross-entropy, or with the detached CTM loss: as merged here, we found no way to train with the CTM loss that keeps up with the final-tick loss.
 
 **The CMM attention sink** opens (gates 0.4–0.8) but receives little attention weight in the language model. Removing it costs 0.004–0.006 nats.
 
@@ -599,7 +607,7 @@ A Transformer can take on the Continuous Thought Machine's mechanisms in its own
 | Lifelong | Without and with replay | No CTM win |
 | LM | CTnlm: lr grid and five seeds; CTnlm16 (second review) | [Pending] |
 | LM | T67, Dans's training FLOPs on the same tokens (second review) | [Pending] |
-| LM | CTM loss with truncated backpropagation: pilots, then two seeds (second review) | [Pending] |
+| LM | CTM loss with truncated backpropagation: pilots, then two seeds (second review) | No pilot passes (k = 8: gradient norm 16.9; k = 4: loss 7.30; mixed loss k = 8: stable but 0.54 behind CTsq); no full runs |
 | LM | LAMBADA and BLiMP (second review) | CTsq, CTsqS do not differ from Dans (all Holm p = 1.0); Dans ahead of T8; T8x far ahead |
 | LM | Real early exit (second review) | Convergence exit: 3.8–4.0 ticks for every arm, CTM arms not more efficient (Holm p = 1.0); certainty not usable (+0.24 to +0.28 nats at 4 ticks) |
 | Recall | Phase 8: CTsq without sink; no accumulation; learned query feature; DansF, DansT2 (second review) | Gain belongs to pairwise products, not accumulation over ticks (CTsq0S 11/20 vs CTsqS 15/20); learned features 1/20; sink not needed (CTsq 10/20); Dans at 2 ticks closes the gap (14/20) |
