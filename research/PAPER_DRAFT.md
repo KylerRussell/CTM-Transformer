@@ -15,11 +15,12 @@ We merge them into the Transformer's own components, rather than attaching a CTM
 
 **Language modelling.** No variant is better than Dans. The CTM Transformer's best arm, with neuron-level models (CTnlm, tuned on a learning-rate grid, five seeds), is level with Dans: 0.0015 nats lower (90% CI −0.006 to +0.003), equivalent within the 0.02-nat margin, and lower on four of five seeds paired by seed. The two synchronization arms are slightly worse: CTsq by 0.006 nats and CTsqS by 0.009 (Holm p = 0.039 and 0.030), each worse on all five seeds paired by seed. That cost is small: inside a 0.02-nat equivalence margin, though not inside 0.005. The mechanisms are used: removing synchronization from the queries costs 0.06–0.07 nats. Dans beats the parameter-matched 8-layer Transformer by 0.056 nats, but only per parameter:
 - spending Dans's training compute on 8.4 times the tokens instead, the same 8-layer Transformer is 0.41 nats better than Dans;
-- at Dans's 4-tick compute, a 20-layer Transformer is 0.014 nats better than Dans at 4 ticks.
+- at Dans's 4-tick compute, a 20-layer Transformer is 0.014 nats better than Dans at 4 ticks;
+- spending Dans's training compute on depth instead, on the same tokens, a 67-layer Transformer (8.4 times the parameters) is 0.031 nats worse than Dans, on all five seeds, and worse than the 20-layer Transformer. On fixed data, Dans is ahead of a FLOP-matched Transformer, though the rule's 0.02-nat margin is not established (90% CI 0.018 to 0.044).
 
 On LAMBADA and BLiMP the CTM arms are level with Dans (within ±0.3 points), and the language-modelling ordering of the baselines carries over.
 
-Held-out loss stops improving by about 8 ticks in every recurrent model, although the state keeps changing by about 0.2% per tick. Warm-starting the mechanisms instead of zero-initializing them changes the loss by at most 0.001 nats. At a second size (14M parameters) the comparison with Dans is inconclusive, because seed-to-seed variation is five times larger there. **[Pending: the neuron-level-model arm tuned on five seeds; a Transformer matched to Dans's training FLOPs on the same tokens; LAMBADA and BLiMP.]**
+Held-out loss stops improving by about 8 ticks in every recurrent model, although the state keeps changing by about 0.2% per tick. Warm-starting the mechanisms instead of zero-initializing them changes the loss by at most 0.001 nats. At a second size (14M parameters) the comparison with Dans is inconclusive, because seed-to-seed variation is five times larger there. A 16-tick neuron-level history (CTnlm16) does not improve on 4 ticks (two seeds).
 
 **The CTM's training claims**, as merged here: certainty is not a usable stopping signal, even with real exits that freeze a token's state (about 28 ticks to reach the loss that a convergence exit reaches in 4, for every model), calibration does not distinguish the models, and the CTM loss destabilizes the recurrence; backpropagating through the last 4 or 8 ticks only does not make it trainable at the pace of the final-tick loss.
 
@@ -194,7 +195,7 @@ Two fixes to the RDT itself: **DansF**, Dans with a per-tick scale and shift of 
 |---|---:|---:|---:|---:|---:|
 | T8 | 47.2M | 0.46 | 3.6 | 50,800 | 2.2 |
 | T20 | 118.1M | 0.93 | 5.1 | 32,500 | 3.4 |
-| T67 | 395.6M | 2.80 | 11.3 (test) | [Pending] | about 10 |
+| T67 | 395.6M | 2.80 | 11.3 | 11,200 | 10.2 |
 | Dans | 47.2M | 2.81 | 15.7 | 12,100 | 10.2 |
 | CTsq, CTsqS (compiled) | 49.2M | 3.09 | 17.8 | 8,400–9,200 | 13.6–14.8 |
 | CTnlm | 47.6M | 2.81 | 19.0 | 4,400 | 28.6 |
@@ -296,13 +297,18 @@ The screens are compared with the five-seed Dans mean without a test.
   - T8x matches Dans in both parameters and training compute: T8 trained on 8.4 times the tokens (3.36B; 12,812 updates). It reaches 3.167, 0.408 nats better than Dans (95% CI 0.396 to 0.419). By the pre-registered rule, the T8 margin is therefore not a gain per unit of compute.
   - T8x also sees 8.4 times the data, at about 70 tokens per non-embedding parameter against 8. It shows how best to spend a compute budget at this scale, not which architecture is better on fixed data.
   - At Dans's compute at 4 ticks, the 20-layer Transformer (2.5 times the parameters) is 0.0135 nats ahead of Dans at 4 ticks (3.572 against 3.586; 95% CI 0.004 to 0.023). Even at 16 ticks, four times that compute, Dans does not reach it (3.575).
-  - **[Pending: T67, a 67-layer Transformer with Dans's training FLOPs per token on the same 400M tokens (learning-rate grid, five seeds).]** T20 matches Dans only at 4 ticks, and T8x sees more data; T67 matches Dans's training compute on fixed data.
+  - **A Transformer with Dans's training FLOPs on the same data** (T67; rules fixed before the runs). T20 matches Dans only at 4 ticks, and T8x sees more data. T67 is a 67-layer Transformer at d704, matching Dans's 67.2 layer applications per token at its mean training depth (2.80 against 2.81 training GFLOPs per token), trained on the same 400M tokens. Its grid picks 1.4e-3 (3.659 at 1e-3, 3.591 at 1.4e-3, 3.606 at 2e-3; seed 1234).
+    - Five seeds: 3.591, 3.593, 3.622, 3.607, 3.615; mean 3.606, 0.031 nats worse than Dans (95% CI 0.014 to 0.048). By the pre-registered rule the comparison is inconclusive: Dans is ahead, but its lead is not shown to exceed the 0.02 margin (90% CI 0.018 to 0.044).
+    - Paired by seed (secondary), T67 is worse on all five seeds (one-sided p = 0.003); on seeds 3–5 alone by 0.040 (p = 0.003).
+    - T67 is also 0.033 nats worse than T20 (95% CI 0.016 to 0.050), at three times T20's compute. With 396M parameters and about one training token per parameter, it is far past the depth that 400M tokens can use.
+    - So on fixed data, the RDT's per-parameter lead is also a lead over the most direct FLOP-matched Transformer. It is not a lead over the best Transformer at that data: T20, with a third of the FLOPs, is level with Dans at 16 ticks (−0.002).
 
 **The neuron-level models as a first-class arm** (rules fixed before the runs; `research/results/lm_review2/LM_REVIEW2.md`). CTnlm was the best screened CTM variant, but untuned. On the same √2 grid as the other arms, 2e-3 is best (3.596 at 1.4e-3, 3.570 at 2e-3, 3.587 at 2.8e-3; seed 1234), so the two earlier runs at 2e-3 count as seeds 1234 and 2.
 - **CTnlm is equivalent to Dans** by the pre-registered rule: 3.5731 against 3.5747, a difference of −0.0015 (90% CI −0.0061 to +0.0030; 95% CI −0.0073 to +0.0042), inside the ±0.02 margin. It is neither better (far from 0.02 lower) nor worse.
 - **Paired by seed** (secondary): −0.0015, lower than Dans on four of five seeds (per seed +0.0010, −0.0050, −0.0021, −0.0012, −0.0004); the one-sided test for "worse" gives p = 0.90. On the seeds run after the rules (3–5) alone: −0.0012.
 - So, unlike the synchronization arms, the neuron-level models carry no detectable cost. They are the CTM Transformer's best arm, and its comparison with the RDT's best is a tie at this scale, at 2.8 times Dans's training time (28.6 against 10.2 hours; Table 1).
-- **[Pending: CTnlm16, with a 16-tick history, on two seeds; CTnlm's LAMBADA and BLiMP.]**
+- **A 16-tick history does not help** (CTnlm16, reported without a test, two seeds): 3.568 and 3.586, against CTnlm's 3.570 and 3.574 on the same seeds (+0.005 in the mean). The pre-registered extension to seeds 3–5 required CTnlm16 to be at least 0.005 lower, so it was not run. CTnlm16 takes about 78 hours a run.
+- **[Pending: CTnlm's and T67's LAMBADA and BLiMP.]**
 
 **Downstream benchmarks** (rules fixed before scoring; `research/results/lm_benchmarks/LM_BENCHMARKS.md`). LAMBADA (OpenAI test set, 5,153 passages): the last word counts as right only if every one of its tokens is the top-1 prediction. BLiMP (67,000 minimal pairs): a pair counts as right if the grammatical sentence gets the higher log-probability. Recurrent models run at 16 ticks.
 
@@ -609,8 +615,8 @@ A Transformer can take on the Continuous Thought Machine's mechanisms in its own
 | Algorithmic | Reference CTM, copy, sort, parity | None learned at 5,000 updates |
 | Algorithmic | Reference CTM, published parity result (official script, 200,000 updates) | Reproduced: 2 of 3 seeds at 100% (third 92.6%) |
 | Lifelong | Without and with replay | No CTM win |
-| LM | CTnlm: lr grid and five seeds; CTnlm16 (second review) | CTnlm equivalent to Dans (−0.0015, 90% CI −0.006 to +0.003; lower on 4/5 seeds); CTnlm16 [Pending] |
-| LM | T67, Dans's training FLOPs on the same tokens (second review) | [Pending] |
+| LM | CTnlm: lr grid and five seeds; CTnlm16 (second review) | CTnlm equivalent to Dans (−0.0015, 90% CI −0.006 to +0.003; lower on 4/5 seeds); CTnlm16 no better (+0.005, two seeds) |
+| LM | T67, Dans's training FLOPs on the same tokens (second review) | Inconclusive by rule: T67 0.031 worse (90% CI 0.018 to 0.044), worse on 5/5 seeds; also 0.033 worse than T20 |
 | LM | CTM loss with truncated backpropagation: pilots, then two seeds (second review) | No pilot passes (k = 8: gradient norm 16.9; k = 4: loss 7.30; mixed loss k = 8: stable but 0.54 behind CTsq); no full runs |
 | LM | LAMBADA and BLiMP (second review) | CTsq, CTsqS do not differ from Dans (all Holm p = 1.0); Dans ahead of T8; T8x far ahead |
 | LM | Real early exit (second review) | Convergence exit: 3.8–4.0 ticks for every arm, CTM arms not more efficient (Holm p = 1.0); certainty not usable (+0.24 to +0.28 nats at 4 ticks) |
