@@ -30,7 +30,7 @@ def load(run_dir,device):
     from ctm_transformer.ctm_transformer import ctm_transformer_factory
     from ctm_transformer.lm_scale import scaled_factory
     run=json.loads((run_dir/'config.json').read_text());data=json.loads(Path(run['data']).read_text())
-    if run.get('ctm_transformer') is not None:factory=ctm_transformer_factory(set(run['ctm_transformer']),run['rdt_recipe'])
+    if run.get('ctm_transformer') is not None:factory=ctm_transformer_factory(set(run['ctm_transformer']),run['rdt_recipe'],options=run.get('ctm_options'))  # options (2026-12-14): CTnlm16's nlm_history; warm_start only changes initialization
     elif run.get('rdt_recipe') is not None:factory=recipe_factory(run['rdt_recipe'])
     else:factory=scaled_factory(run['family'])
     model=factory(build_config(run,data['vocab_size']));t=run['train']

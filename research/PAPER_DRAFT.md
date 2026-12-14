@@ -308,7 +308,7 @@ The screens are compared with the five-seed Dans mean without a test.
 - **Paired by seed** (secondary): −0.0015, lower than Dans on four of five seeds (per seed +0.0010, −0.0050, −0.0021, −0.0012, −0.0004); the one-sided test for "worse" gives p = 0.90. On the seeds run after the rules (3–5) alone: −0.0012.
 - So, unlike the synchronization arms, the neuron-level models carry no detectable cost. They are the CTM Transformer's best arm, and its comparison with the RDT's best is a tie at this scale, at 2.8 times Dans's training time (28.6 against 10.2 hours; Table 1).
 - **A 16-tick history does not help** (CTnlm16, reported without a test, two seeds): 3.568 and 3.586, against CTnlm's 3.570 and 3.574 on the same seeds (+0.005 in the mean). The pre-registered extension to seeds 3–5 required CTnlm16 to be at least 0.005 lower, so it was not run. CTnlm16 takes about 78 hours a run.
-- **[Pending: CTnlm's and T67's LAMBADA and BLiMP.]**
+- **On LAMBADA and BLiMP, CTnlm is level with Dans** (§5.1, downstream benchmarks).
 
 **Downstream benchmarks** (rules fixed before scoring; `research/results/lm_benchmarks/LM_BENCHMARKS.md`). LAMBADA (OpenAI test set, 5,153 passages): the last word counts as right only if every one of its tokens is the top-1 prediction. BLiMP (67,000 minimal pairs): a pair counts as right if the grammatical sentence gets the higher log-probability. Recurrent models run at 16 ticks.
 
@@ -320,9 +320,13 @@ The screens are compared with the five-seed Dans mean without a test.
 | T8 | 5 | 12.08 | 7.001 | 73.93 |
 | T20 | 5 | 12.41 | 6.798 | 75.44 |
 | T8x | 3 | 24.08 | 4.851 | 78.60 |
+| CTnlm | 5 | 13.10 | 6.768 | 75.45 |
+| T67 | 5 | 9.53 | 7.106 | 74.83 |
 
 - **The CTM arms do not differ from Dans** on either benchmark. CTsq: +0.29 points on LAMBADA (95% CI −0.32 to +0.89) and +0.16 on BLiMP (−0.91 to +1.24). CTsqS: −0.03 (−0.90 to +0.84) and +0.01 (−1.19 to +1.22). All four Holm p = 1.0. The held-out losses differ by 0.006–0.009 nats, too little to show at five seeds.
 - **The language-modelling ordering carries over.** Dans is ahead of T8 (LAMBADA −1.08 points for T8, p = 0.063; BLiMP −1.41, p = 0.017). T20 is level on BLiMP and 0.76 points behind on LAMBADA (p = 0.043). The compute-matched T8x is far ahead (+10.9 and +3.3 points), as its 0.41-nat loss lead predicts.
+- **CTnlm is level with Dans** here too (reported under the primary rule's test, unadjusted): LAMBADA −0.07 points (95% CI −1.25 to +1.11), BLiMP +0.11 (−1.16 to +1.39).
+- **T67 is far behind on LAMBADA** (−3.63 points, 95% CI −4.49 to −2.77; p < 0.001), and level on BLiMP (−0.51, p = 0.24). Its LAMBADA accuracy (9.5%) is below even T8's (12.1%), although T8's held-out loss is worse (3.630 against 3.606). The undertrained 67-layer model is worse at long-range prediction than its average loss shows.
 
 **A second size** (rules fixed before the runs). We repeated the comparison at d384 (§4): 14.2M non-embedding parameters (0.30×) and 120M tokens, the same tokens per parameter. Every arm had its own learning-rate grid, with no default rate, and five seeds; the same rules apply.
 
