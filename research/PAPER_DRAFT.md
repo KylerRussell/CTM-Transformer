@@ -1,6 +1,6 @@
 # Thinking Inside the Transformer: A Controlled Study of Continuous Thought Machine Mechanisms in Language Models
 
-*Revision draft, 2026-12-04, after two external reviews. Every number is from a committed result, and each test's rules were fixed before its results existed (Appendix C). Items marked **[Pending]** await runs in progress.*
+*Revision draft, 2026-12-14, after two external reviews; every study is complete. Every number is from a committed result, and each test's rules were fixed before its results existed (Appendix C).*
 
 ---
 
@@ -321,12 +321,13 @@ The screens are compared with the five-seed Dans mean without a test.
 | T20 | 5 | 12.41 | 6.798 | 75.44 |
 | T8x | 3 | 24.08 | 4.851 | 78.60 |
 | CTnlm | 5 | 13.10 | 6.768 | 75.45 |
+| CTnlm16 | 2 | 13.08 | 6.773 | 75.85 |
 | T67 | 5 | 9.53 | 7.106 | 74.83 |
 
 - **The CTM arms do not differ from Dans** on either benchmark. CTsq: +0.29 points on LAMBADA (95% CI −0.32 to +0.89) and +0.16 on BLiMP (−0.91 to +1.24). CTsqS: −0.03 (−0.90 to +0.84) and +0.01 (−1.19 to +1.22). All four Holm p = 1.0. The held-out losses differ by 0.006–0.009 nats, too little to show at five seeds.
 - **The language-modelling ordering carries over.** Dans is ahead of T8 (LAMBADA −1.08 points for T8, p = 0.063; BLiMP −1.41, p = 0.017). T20 is level on BLiMP and 0.76 points behind on LAMBADA (p = 0.043). The compute-matched T8x is far ahead (+10.9 and +3.3 points), as its 0.41-nat loss lead predicts.
 - **CTnlm is level with Dans** here too (reported under the primary rule's test, unadjusted): LAMBADA −0.07 points (95% CI −1.25 to +1.11), BLiMP +0.11 (−1.16 to +1.39).
-- **T67 is far behind on LAMBADA** (−3.63 points, 95% CI −4.49 to −2.77; p < 0.001), and level on BLiMP (−0.51, p = 0.24). Its LAMBADA accuracy (9.5%) is below even T8's (12.1%), although T8's held-out loss is worse (3.630 against 3.606). The undertrained 67-layer model is worse at long-range prediction than its average loss shows.
+- **T67 is far behind on LAMBADA** (−3.63 points, 95% CI −4.49 to −2.77; p < 0.001), and level on BLiMP (−0.51, p = 0.24). Its LAMBADA accuracy (9.5%) is below even T8's (12.1%), although T8's held-out loss is worse (3.630 against 3.606). LAMBADA needs the passage's long-range context, and there T67 does worse than its average loss would suggest.
 
 **A second size** (rules fixed before the runs). We repeated the comparison at d384 (§4): 14.2M non-embedding parameters (0.30×) and 120M tokens, the same tokens per parameter. Every arm had its own learning-rate grid, with no default rate, and five seeds; the same rules apply.
 

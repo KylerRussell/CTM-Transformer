@@ -4,10 +4,13 @@ Protocol and rules: `scripts/lm_benchmarks.py`. Recurrent models at 16 ticks.
 
 | Arm | Seeds | LAMBADA accuracy (%) | LAMBADA NLL | BLiMP accuracy (%) |
 |---|---:|---:|---:|---:|
+| CTnlm16 | 2 | 13.08 | 6.773 | 75.85 |
+| CTnlm | 5 | 13.10 | 6.768 | 75.45 |
 | CTsqS | 5 | 13.13 | 6.751 | 75.35 |
 | CTsq | 5 | 13.45 | 6.772 | 75.50 |
 | Dans | 5 | 13.17 | 6.761 | 75.34 |
 | T20 | 5 | 12.41 | 6.798 | 75.44 |
+| T67 | 5 | 9.53 | 7.106 | 74.83 |
 | T8 | 5 | 12.08 | 7.001 | 73.93 |
 | T8x | 3 | 24.08 | 4.851 | 78.60 |
 
@@ -23,3 +26,7 @@ Protocol and rules: `scripts/lm_benchmarks.py`. Recurrent models at 16 ticks.
 - Reported, T20 against Dans, blimp: +0.11 points (95% CI -1.04 to +1.25; p 0.838)
 - Reported, T8x against Dans, lambada: +10.92 points (95% CI +9.43 to +12.40; p 0.000)
 - Reported, T8x against Dans, blimp: +3.26 points (95% CI +2.25 to +4.28; p 0.000)
+- Reported, CTnlm against Dans, lambada: -0.07 points (95% CI -1.25 to +1.11; p 0.894)
+- Reported, CTnlm against Dans, blimp: +0.11 points (95% CI -1.16 to +1.39; p 0.841)
+- Reported, T67 against Dans, lambada: -3.63 points (95% CI -4.49 to -2.77; p 0.000)
+- Reported, T67 against Dans, blimp: -0.51 points (95% CI -1.50 to +0.48; p 0.243)

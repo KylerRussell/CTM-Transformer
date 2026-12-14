@@ -1,0 +1,25 @@
+CTnlm_lr0.002 LAMBADA 12.25% nll 6.844 BLiMP 74.60%
+CTnlm_lr0.002_s2 LAMBADA 12.38% nll 6.792 BLiMP 76.29%
+CTnlm_lr0.002_s3 LAMBADA 13.29% nll 6.755 BLiMP 74.99%
+CTnlm_lr0.002_s4 LAMBADA 12.92% nll 6.754 BLiMP 74.76%
+CTnlm_lr0.002_s5 LAMBADA 14.65% nll 6.694 BLiMP 76.62%
+Traceback (most recent call last):
+  File "/usr/lib/python3.10/runpy.py", line 196, in _run_module_as_main
+    return _run_code(code, main_globals, None,
+  File "/usr/lib/python3.10/runpy.py", line 86, in _run_code
+    exec(code, run_globals)
+  File "/home/kasm-user/Documents/CTM-Transformer/scripts/lm_benchmarks.py", line 122, in <module>
+    if __name__=='__main__':main()
+  File "/home/kasm-user/Documents/CTM-Transformer/scripts/lm_benchmarks.py", line 119, in main
+    for r in a.runs:evaluate(Path(r),torch.device(f'cuda:{a.gpu}'))
+  File "/home/kasm-user/Documents/CTM-Transformer/scripts/lm_benchmarks.py", line 63, in evaluate
+    model,run,data=load(run_dir,device);recurrent=run['family']=='rdt';tok=tokenizer(data);eot=data['eot_id']
+  File "/home/kasm-user/Documents/CTM-Transformer/scripts/lm_unified_eval.py", line 37, in load
+    model.load_state_dict(torch.load(run_dir/f'step_{t["total_steps"]:07d}.pt',map_location='cpu',weights_only=False)['model'])
+  File "/home/kasm-user/.venvs/ctm-research/lib/python3.10/site-packages/torch/nn/modules/module.py", line 2581, in load_state_dict
+    raise RuntimeError(
+RuntimeError: Error(s) in loading state_dict for CTMTransformer:
+	size mismatch for nlms.0.first.weight: copying a param with shape torch.Size([1856, 16, 8]) from checkpoint, the shape in current model is torch.Size([1856, 4, 8]).
+	size mismatch for nlms.1.first.weight: copying a param with shape torch.Size([1856, 16, 8]) from checkpoint, the shape in current model is torch.Size([1856, 4, 8]).
+	size mismatch for nlms.2.first.weight: copying a param with shape torch.Size([1856, 16, 8]) from checkpoint, the shape in current model is torch.Size([1856, 4, 8]).
+	size mismatch for nlms.3.first.weight: copying a param with shape torch.Size([1856, 16, 8]) from checkpoint, the shape in current model is torch.Size([1856, 4, 8]).
