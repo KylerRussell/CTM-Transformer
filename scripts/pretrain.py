@@ -143,7 +143,7 @@ def main():
     for name,p in model.named_parameters():
         if name.startswith(tuple(run.get('freeze_prefixes',()))):p.requires_grad_(False)
     model=model.to(device)
-    train=TokenWindows([root/s for s in data['train']],t['seq_len'],run['seed'],t.get('stagewise',False))  # stagewise: curricula (2026-11-06)
+    train=TokenWindows([root/s for s in data['train']],t['seq_len'],run['seed'],t.get('stagewise',False),t.get('data_windows'),t.get('data_epochs',1))  # data_windows: multi-epoch on fixed data (2026-12-16)  # stagewise: curricula (2026-11-06)
     valid=TokenWindows([root/s for s in data['validation']],t['seq_len'],0)
     side=TokenWindows([root/s for s in data['side']],t['seq_len'],run['seed'],t.get('stagewise',False)) if run.get('span_budgets') else None  # same shapes and seed: the same order
     offset=t.get('eval_offset',0);windows=lambda n:list(range(offset,min(offset+n,len(valid))))

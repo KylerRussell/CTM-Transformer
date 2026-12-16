@@ -30,13 +30,16 @@ from ctm_transformer.ctm_lm import Synchronization
 
 
 class TokenWindows:
-    def __init__(self,shards,seq_len,seed,stagewise=False):
+    def __init__(self,shards,seq_len,seed,stagewise=False,limit=None,epochs=1):
         self.seq_len=seq_len;self.arrays=[np.memmap(p,dtype=np.uint16,mode='r') for p in shards]
         self.counts=np.array([(len(a)-1)//seq_len for a in self.arrays],dtype=np.int64)
         self.starts=np.concatenate(([0],np.cumsum(self.counts)))
         rng=np.random.default_rng(seed)
         if stagewise:self.order=np.concatenate([int(self.starts[i])+rng.permutation(int(c)) for i,c in enumerate(self.counts)])
         else:self.order=rng.permutation(int(self.counts.sum()))
+        if limit:  # multi-epoch on fixed data (2026-12-16): the first `limit` windows of this order, then reshuffled each epoch
+            base=self.order[:limit];again=np.random.default_rng([seed,1])
+            self.order=np.concatenate([base]+[base[again.permutation(limit)] for _ in range(epochs-1)])
 
     def __len__(self):return len(self.order)
 
