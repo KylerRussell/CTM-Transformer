@@ -160,6 +160,38 @@ of scripts/recall_probes.py, applied to the new runs): the update-1,000 retrieva
 DansS and CTsq1S against Dans and against CTsqS (one-sided Mann-Whitney U, reported); the sink is not the source of
 CTsqS's early tilt if CTsqS's score exceeds DansS's at update 1,000 (one-sided p < 0.05).
 
+Phase 9, third-review controls (2026-12-16; phase `control3`). A third review raises three points against phase 8:
+(i) Dans backpropagates through every tick (up to 48), so its failure may be a gradient pathology of untruncated
+many-tick training rather than of many ticks; (ii) the learned-feature cells (CTsqMS, CTsqM0S) differ from the products
+in scale (feature RMS 0.58 against 0.99 at initialization, measured) and start with zero gradient into their inner W;
+(iii) with 20 seeds, A1's failure does not show that accumulation adds nothing (power for 75% against 55% is low).
+New cells (seeds 5-24 unless stated; curriculum, width 128, Dans's sampler, evaluation at 16 ticks):
+- DansK2, DansK4: Dans with gradients through the last 2 or 4 ticks only (backprop_steps), forward unchanged.
+- CTsqMSu: CTsqMS with the feature scaled to the products' RMS (query_order 'mlp_unit'; RMS 0.97 at initialization).
+- CTsqFSu: the same feature fixed at its random initialization (query_order 'fixed_unit'; the inner W gets no gradient
+  ever, so the query projection is the only learned part, as with the products).
+- CTsqMSw: CTsqMS with warm-started query projections (warm_start 'queries': normal(0, 0.02); the sink stays zero).
+- Seeds 25-84 for CTsqS, CTsq0S and CTsq (60 more each), so that each has 80 seeds (5-84).
+Rules, fixed before any run (one-sided Fisher exact on bound counts; log-rank on updates to 90% reported):
+- Family T (Holm over T1, T2, M1, M2, M3 together, five tests):
+  - T1: DansK2 binds more reliably than Dans; T2: DansK4 binds more reliably than Dans (seeds 5-24).
+  - If T1 or T2 holds, Dans's failure is attributed (at least in part) to backpropagating through many ticks, not to
+    the many-tick forward pass. The gap closes if CTsqS does not bind more reliably than that cell (unadjusted p >= 0.05).
+  - M1: CTsqS binds more reliably than CTsqMSu; M2: than CTsqFSu; M3: than CTsqMSw (seeds 5-24).
+  - The products-specifically claim stands only if M1, M2 and M3 all hold. If M1 or M2 fails, the phase-8 gap over the
+    learned feature is attributed (at least in part) to the feature's scale, and "the products specifically" is
+    withdrawn. If only M3 fails, it is attributed to the query projection's zero initialization.
+- Family E (Holm over E1 and E2; seeds 5-84, 80 per cell; CTsqS seeds 5-24 are the phase-3 and phase-5 runs, CTsq0S and
+  CTsq seeds 5-24 the phase-8 runs):
+  - E1, accumulation: CTsqS binds more reliably than CTsq0S. E2, the sink: CTsqS binds more reliably than CTsq.
+  - Bounds (two one-sided tests at 0.05, margin 15 points): accumulation adds less than 15 points of binding rate if the
+    90% Newcombe (Wilson score) interval of CTsqS minus CTsq0S lies below +0.15; likewise for the sink.
+  - Wording: if E1 fails and the bound holds, "accumulation adds less than 15 points"; if E1 fails and the bound does
+    not hold, "the data cannot separate accumulation's contribution from zero or from 15 points"; if E1 holds,
+    "accumulation adds" with its interval. Never "accumulation adds nothing".
+- Reported: every test on the 60 new seeds (25-84) alone; every cell's bound count with Wilson intervals; OOD of bound
+  runs; updates to 90%.
+
 Usage: python -m scripts.recall_memory --phase screen|compare|confirm|lr|tuned|replicate|w256|w256test|control --gpu N --runs CELL:RECIPE:SEED[:LR]...
        | --time CELL:RECIPE
        | --summarize
@@ -167,7 +199,7 @@ Usage: python -m scripts.recall_memory --phase screen|compare|confirm|lr|tuned|r
 import argparse,json,math,os,random,time
 from pathlib import Path
 
-from scripts.cmm_tasks import BATCH,BOS,PAD,PRI,QUERY,SYM,build
+from scripts.cmm_tasks import BATCH,BOS,PAD,PRI,QUERY,SYM,TRUNCATED,build
 
 OUT=Path('research/results/recall_memory');CKPT=Path('research/runs/recall_memory')
 RECIPES=('long','cur','dense');SCREEN_CELLS=('T8',);SCREEN_SEEDS=(0,1);MAX_STEPS=40000
@@ -248,7 +280,7 @@ def train(cell,recipe,seed,phase,device,steps=None,timing=False,lr=1e-3):
         set_lr(opt,lr_at(step,lr,200,budget,0.1))
         hi=min(16,2+step//700) if recipe=='cur' else 16
         x,y=batch(2,hi,dense,BATCH,rng);x,y=x.to(device),y.to(device)
-        with torch.autocast('cuda',dtype=torch.bfloat16):loss=model(x,targets=y,max_thought_steps=step_depth(sampler,seed,step) if recurrent else None)['loss']
+        with torch.autocast('cuda',dtype=torch.bfloat16,cache_enabled=cell not in TRUNCATED):loss=model(x,targets=y,max_thought_steps=step_depth(sampler,seed,step) if recurrent else None)['loss']
         loss.backward();norms.append(float(torch.nn.utils.clip_grad_norm_(model.parameters(),1.0)));opt.step();opt.zero_grad(set_to_none=True)
         if timing and step+1==first+200:
             torch.cuda.synchronize();print(cell,recipe,f'{(time.time()-start)/200:.3f} s/update, peak {torch.cuda.max_memory_allocated(device)/2**30:.2f} GiB',flush=True);return
@@ -534,8 +566,66 @@ def control2():
     (OUT/'CONTROL2.md').write_text('\n'.join(L)+'\n');print('\n'.join(L))
 
 
+def newcombe(x1,n1,x2,n2,z=1.6448536):
+    """90% (default) Newcombe hybrid score interval for p1 - p2."""
+    def wilson(x,n):
+        p=x/n;c=(p+z*z/(2*n))/(1+z*z/n);h=z*((p*(1-p)/n+z*z/(4*n*n))**0.5)/(1+z*z/n);return c-h,c+h
+    (l1,u1),(l2,u2)=wilson(x1,n1),wilson(x2,n2);d=x1/n1-x2/n2;p1,p2=x1/n1,x2/n2
+    return d-((p1-l1)**2+(u2-p2)**2)**0.5,d+((u1-p1)**2+(p2-l2)**2)**0.5
+
+
+def control3():
+    """Phase 9 (third review), by the rules in the docstring."""
+    from scipy.stats import fisher_exact
+    recipe=json.loads((OUT/'CHOICE.json').read_text())['recipe'];mean=lambda v:sum(v)/len(v)
+    def path(c,s):
+        if c in ('Dans','CTsqS','T8') and s<25:return OUT/(f'confirm_{c}_{recipe}_seed{s}.json' if s<15 else f'replicate_{c}_{recipe}_seed{s}.json')
+        if c in ('CTsq','CTsq0S','CTsqMS') and s<25:return OUT/f'control2_{c}_{recipe}_seed{s}.json'
+        return OUT/f'control3_{c}_{recipe}_seed{s}.json'
+    def runs(c,seeds):
+        fs=[path(c,s) for s in seeds];return [json.loads(f.read_text()) for f in fs] if all(f.exists() for f in fs) else None
+    S20,S80,S60=tuple(range(5,25)),tuple(range(5,85)),tuple(range(25,85))
+    k=lambda rs:sum(r['id']>=90 for r in rs)
+    fp=lambda a,b:fisher_exact([[k(a),len(a)-k(a)],[k(b),len(b)-k(b)]],alternative='greater')[1]
+    def holm(ps):
+        order=sorted(range(len(ps)),key=lambda i:ps[i]);adj=[0.0]*len(ps);prev=0
+        for j,i in enumerate(order):prev=max(prev,min(1,(len(ps)-j)*ps[i]));adj[i]=prev
+        return adj
+    L=['# Recall memory: phase 9, third-review controls','Protocol and rules: `scripts/recall_memory.py`.','','| Cell | Seeds | Bound | ID | Updates to 90% (bound runs) |','|---|---|---:|---:|---:|']
+    R={c:runs(c,S20) for c in ('Dans','CTsqS','CTsqMS','DansK2','DansK4','CTsqMSu','CTsqFSu','CTsqMSw')}
+    R80={c:runs(c,S80) for c in ('CTsqS','CTsq0S','CTsq')}
+    for name,d,lab in ((R,R,'5-24'),(R80,R80,'5-84')):
+        for c,rs in d.items():
+            if rs:b=[r for r in rs if r['id']>=90];L.append(f"| {c} | {lab} | {len(b)}/{len(rs)} | {mean([r['id'] for r in rs]):.1f} | {mean([r['updates_to_90'] for r in b]) if b else float('nan'):.0f} |")
+    T=[('T1','DansK2','Dans'),('T2','DansK4','Dans'),('M1','CTsqS','CTsqMSu'),('M2','CTsqS','CTsqFSu'),('M3','CTsqS','CTsqMSw')]
+    if all(R[a] and R[b] for _,a,b in T):
+        raw=[fp(R[a],R[b]) for _,a,b in T];adj=holm(raw);q={n:h for (n,_,_),h in zip(T,adj)}
+        L+=['','## Family T (one-sided Fisher exact; Holm over five)','']
+        for (n,a,b),p,h in zip(T,raw,adj):
+            z,lp=logrank([(r['updates_to_90'],r['budget']) for r in R[a]],[(r['updates_to_90'],r['budget']) for r in R[b]])
+            L.append(f'- **{n}: {a} binds more reliably than {b}:** {"yes" if h<0.05 else "no"} ({k(R[a])}/20 vs {k(R[b])}/20, p = {p:.4f}, Holm {h:.4f}; log-rank z = {z:.2f}, p = {lp:.4f})')
+        for n,c in (('T1','DansK2'),('T2','DansK4')):
+            if q[n]<0.05:L.append(f"- {c}: Dans's failure attributed (at least in part) to backpropagating through many ticks; gap {'closes' if fp(R['CTsqS'],R[c])>=0.05 else 'does not close'} (CTsqS > {c} p = {fp(R['CTsqS'],R[c]):.4f})")
+        if not (q['T1']<0.05 or q['T2']<0.05):L.append("- Truncation does not rescue Dans: its failure is not shown to come from backpropagating through many ticks.")
+        M=[q[x]<0.05 for x in ('M1','M2','M3')]
+        L.append('- **Products specifically:** '+('stands (M1, M2, M3 hold)' if all(M) else 'withdrawn: the gap over the learned feature is attributed (at least in part) to its scale' if not (M[0] and M[1]) else 'gap attributed to the zero-initialized query projection (only M3 fails)'))
+    if all(R80.values()):
+        E=[('E1','CTsqS','CTsq0S','accumulation'),('E2','CTsqS','CTsq','the sink')];raw=[fp(R80[a],R80[b]) for _,a,b,_ in E];adj=holm(raw)
+        L+=['','## Family E (80 seeds; one-sided Fisher exact, Holm over two; 90% Newcombe intervals, margin 15 points)','']
+        for (n,a,b,what),p,h in zip(E,raw,adj):
+            lo,hi=newcombe(k(R80[a]),80,k(R80[b]),80);d=(k(R80[a])-k(R80[b]))/80
+            if h<0.05:v=f'{what} adds ({100*d:+.1f} points, 90% CI {100*lo:+.1f} to {100*hi:+.1f})'
+            elif hi<0.15:v=f'{what} adds less than 15 points ({100*d:+.1f}, 90% CI {100*lo:+.1f} to {100*hi:+.1f})'
+            else:v=f'the data cannot separate the contribution of {what} from zero or from 15 points ({100*d:+.1f}, 90% CI {100*lo:+.1f} to {100*hi:+.1f})'
+            L.append(f'- **{n}:** {k(R80[a])}/80 vs {k(R80[b])}/80, p = {p:.4f}, Holm {h:.4f}: {v}')
+        n60={c:runs(c,S60) for c in ('CTsqS','CTsq0S','CTsq')}
+        if all(n60.values()):
+            for n,a,b,_ in E:L.append(f'- Reported, seeds 25-84 only, {n}: {k(n60[a])}/60 vs {k(n60[b])}/60, p = {fp(n60[a],n60[b]):.4f}')
+    (OUT/'CONTROL3.md').write_text('\n'.join(L)+'\n');print('\n'.join(L))
+
+
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--phase',choices=('screen','compare','confirm','lr','tuned','replicate','w256','w256test','control','control2','probe'),default='screen');p.add_argument('--gpu',type=int,default=0)
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--phase',choices=('screen','compare','confirm','lr','tuned','replicate','w256','w256test','control','control2','probe','control3'),default='screen');p.add_argument('--gpu',type=int,default=0)
     p.add_argument('--runs',nargs='*',default=[]);p.add_argument('--time');p.add_argument('--summarize',action='store_true');a=p.parse_args()
     if a.summarize:
         choose()
@@ -546,6 +636,7 @@ def main():
         if any(OUT.glob('w256_*.json')):w256()
         if any(OUT.glob('control_*.json')):control()
         if any(OUT.glob('control2_*.json')):control2()
+        if any(OUT.glob('control3_*.json')):control3()
         return
     os.environ.setdefault('CUDA_VISIBLE_DEVICES',str(a.gpu))
     import torch;device=torch.device('cuda')

@@ -63,7 +63,12 @@ Added 2026-10-21, after CTsqL (``ctm_loss``) collapsed on both seeds:
 * ``warm_start`` (2026-11-30, constructor option, default off): the additions are initialized as ordinary parameters
   instead of at zero: the synchronization query and output projections and the sink keys normal(0, init_std), the
   sink gates 0.5 and the neuron-level models' scale 1. The untrained model is then not Dans. It tests whether zero
-  initialization keeps optimization in Dans's basin (reviewer, concern 2b; scripts/lm_warm.py).
+  initialization keeps optimization in Dans's basin (reviewer, concern 2b; scripts/lm_warm.py). ``'queries'`` (2026-12-16,
+  third review) warm-starts the synchronization query projections only; everything else stays as without it.
+* ``query_order`` ``'mlp_unit'`` and ``'fixed_unit'`` (2026-12-16, third review, concern 4): ``'mlp'``'s feature scaled
+  by 1 / 0.596 (silu's RMS on a unit normal), so that at initialization it has the pair products' RMS (about 1 against
+  0.58 unscaled); ``'fixed_unit'`` keeps W fixed at its random initialization (a buffer, no parameters). Together they
+  separate the products from a nonlinear feature of the same scale, learned or not.
 * Per-position tick budgets (2026-11-01, ``forward(..., tick_budgets=B)``, as in ``rdt_recipe``): after its last tick a
   position's state, neuron-model history and synchronization sums (with a per-position beta) are frozen.
 * ``record_stats`` (attribute, off by default): each forward stores detached diagnostics in ``self.stats``:
@@ -120,15 +125,20 @@ def neuron_models(nlm, x):
     return _compiled_neuron_mlp(x.float(), nlm.first.weight, nlm.first.bias, nlm.second.weight, nlm.second.bias)
 
 
+SILU_UNIT = 1 / 0.5960817  # 1 / RMS of silu(x), x ~ N(0, 1): scales silu(W z) to the pair products' RMS (about 1) at initialization
+
+
 class TickSynchronization(nn.Module):
     """Decayed running averages of products of random neuron pairs over ticks, read as alpha / beta."""
     def __init__(self, neurons, pairs, generator, order=2, instant=False):
         super().__init__()
-        if order not in (1, 2, 'mlp'):
-            raise ValueError("order is 1 (running mean of single neurons), 2 (synchronization of neuron pairs) or 'mlp'")
+        if order not in (1, 2, 'mlp', 'mlp_unit', 'fixed_unit'):
+            raise ValueError("order is 1 (running mean of single neurons), 2 (synchronization of neuron pairs), 'mlp', 'mlp_unit' or 'fixed_unit'")
         self.order, self.instant = order, instant
-        if order == 'mlp':
+        if order in ('mlp', 'mlp_unit'):
             self.feature = nn.Parameter(torch.randn(neurons, pairs, generator=generator) / math.sqrt(neurons))
+        elif order == 'fixed_unit':
+            self.register_buffer('feature', torch.randn(neurons, pairs, generator=generator) / math.sqrt(neurons))
         self.register_buffer('left', torch.randint(0, neurons, (pairs,), generator=generator))
         self.register_buffer('right', torch.randint(0, neurons, (pairs,), generator=generator))
         self.rho = nn.Parameter(torch.full((pairs,), math.log(math.expm1(DECAY_INIT))))  # r = softplus(rho)
@@ -139,6 +149,8 @@ class TickSynchronization(nn.Module):
     def products(self, z):
         if self.order == 'mlp':
             return F.silu(z @ self.feature)
+        if self.order in ('mlp_unit', 'fixed_unit'):
+            return F.silu(z @ self.feature) * SILU_UNIT
         if self.order == 1:
             return z @ self.select_left
         return (z @ self.select_left) * (z @ self.select_right)
@@ -213,14 +225,14 @@ class CTMTransformer(RecipeRDT):
             # so that every other parameter is initialized exactly as without it.
             g, std = torch.Generator().manual_seed(seed + 7919), config.init_std
             with torch.no_grad():
-                for name in ('sync_queries', 'sync_projection'):
+                for name in (('sync_queries',) if warm_start == 'queries' else ('sync_queries', 'sync_projection')):
                     for module in (getattr(self, name, None) or ()) if name == 'sync_queries' else [getattr(self, name, None)]:
                         if module is not None:
                             module.weight.normal_(0.0, std, generator=g)
-                if attention_sink:
+                if attention_sink and warm_start != 'queries':
                     self.sink_keys.normal_(0.0, std, generator=g)
                     self.sink_gate.fill_(0.5)
-                if neuron_models:
+                if neuron_models and warm_start != 'queries':
                     self.nlm_scale.fill_(1.0)
 
     # One thinking layer: the pre-norm block with the query and feed-forward adaptations.

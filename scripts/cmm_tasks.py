@@ -64,7 +64,13 @@ CELLS={'T8':('transformer',8),'T20':('transformer',20),'Dans':('dans',()),'CTsq'
        # second-review controls (2026-12-04, scripts/recall_memory.py phase 8): no accumulation over ticks; a learned feature
        # in place of the pair products, with and without accumulation; Dans with per-tick FiLM (a per-tick step embedding)
        'CTsq0S':('ct',('sync_query','attention_sink'),{'query_decay':False}),'CTsqMS':('ct',('sync_query','attention_sink'),{'query_order':'mlp'}),
-       'CTsqM0S':('ct',('sync_query','attention_sink'),{'query_order':'mlp','query_decay':False}),'DansF':('dans',(),{'tick_film':48})}
+       'CTsqM0S':('ct',('sync_query','attention_sink'),{'query_order':'mlp','query_decay':False}),'DansF':('dans',(),{'tick_film':48}),
+       # third-review controls (2026-12-16, scripts/recall_memory.py phase 9): Dans with gradients through the last 2 or 4
+       # ticks only; the learned feature at the products' scale, the same feature fixed, and CTsqMS with warm-started queries
+       'DansK2':('dans',(),{'backprop_steps':2}),'DansK4':('dans',(),{'backprop_steps':4}),
+       'CTsqMSu':('ct',('sync_query','attention_sink'),{'query_order':'mlp_unit'}),'CTsqFSu':('ct',('sync_query','attention_sink'),{'query_order':'fixed_unit'}),
+       'CTsqMSw':('ct',('sync_query','attention_sink'),{'query_order':'mlp','warm_start':'queries'})}
+TRUNCATED={c for c,v in CELLS.items() if len(v)>2 and 'backprop_steps' in v[2]}  # train with the autocast cast cache off (scripts/pretrain.py, 2026-12-06)
 
 
 def example(task,size,rng):
@@ -112,7 +118,8 @@ def build(cell,width=128,vocab=None):
         run={'family':'transformer','train':train,'model':{'d_model':width,'n_layers':arg,'ffn_hidden_dim':width*21//8,'init_std':0.02,'n_heads':width//32}};factory=scaled_factory('transformer')
     else:
         run={'family':'rdt','train':train,'eval_depth':16,'model':{'d_model':width,'prelude_layers':2,'core_layers':4,'coda_layers':2,'ffn_hidden_dim':width*21//8,'init_std':0.02,'n_heads':width//32}}
-        factory=recipe_factory({**DANS,**(options[0] if options else {})},checkpointing=True) if kind=='dans' else ctm_transformer_factory(set(arg),checkpointing=True,options=options[0] if options else None)
+        o=dict(options[0]) if options else {};k=o.pop('backprop_steps',None)
+        factory=recipe_factory({**DANS,**o},checkpointing=True,backprop_steps=k) if kind=='dans' else ctm_transformer_factory(set(arg),checkpointing=True,options=o or None)
     return factory(build_config(run,vocab or VOCAB)),kind!='transformer'
 
 
