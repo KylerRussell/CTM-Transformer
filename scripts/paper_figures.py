@@ -34,8 +34,8 @@ def fig1_fixed_point():
     the five seeds; T8 as a line (five-seed mean). (b) The state's relative change per tick."""
     U=R/'lm_unified';load=lambda n:json.loads((U/f'{n}.json').read_text())
     five=lambda a,first:first+[f'{a}_lr0.002_s{s}' for s in (3,4,5)]  # seeds 1234 and 2, then the revision's seeds 3-5
-    series=[('Dans (RDT)',BLUE,five('Dans',['Dans_rand_lr0.002','Dans_rand_lr0.002_s2'])),('CTsq',ORANGE,five('CTsq',['CTsq_lr0.002','CTsq_lr0.002_s2'])),
-            ('CTsqS',AQUA,five('CTsqS',['CTsqS_lr0.002','CTsqS_lr0.002_s2']))]
+    series=[('RDT',BLUE,five('Dans',['Dans_rand_lr0.002','Dans_rand_lr0.002_s2'])),('RDT+SQ',ORANGE,five('CTsq',['CTsq_lr0.002','CTsq_lr0.002_s2'])),
+            ('RDT+SQ+Sink',AQUA,five('CTsqS',['CTsqS_lr0.002','CTsqS_lr0.002_s2']))]
     fig,(ax,bx)=plt.subplots(1,2,figsize=(8.6,3.4));t8=mean([load(n)['loss']['1'] for n in five('T8',['T8_lr0.002','T8_lr0.002_s2'])])
     ax.axhline(t8,color=MUTED,linewidth=1.2);ax.text(96,t8+0.006,'8-layer Transformer (one pass)',ha='right',va='bottom',color=TEXT2,fontsize=8)
     for name,color,runs in series:
@@ -47,7 +47,7 @@ def fig1_fixed_point():
     ax.set_xlim(0.9,110);ax.set_ylim(3.55,4.0);ax.set_ylabel('Held-out loss (nats per token)');ax.legend(loc='upper right',bbox_to_anchor=(1.0,0.9),fontsize=8,labelcolor=TEXT2)
     ax.set_title('(a) The loss stops improving by about 8 ticks',fontsize=9.5,color=TEXT,loc='left')
     bx.set_yscale('log');bx.set_ylabel('Relative change of the state per tick');bx.set_xlim(1.8,110);bx.set_xticks([2,4,8,16,32,64]);bx.set_xticklabels(['2','4','8','16','32','64'])
-    bx.set_title('(b) The state keeps moving (about 0.2% per tick)',fontsize=9.5,color=TEXT,loc='left')
+    bx.set_title('(b) The state keeps moving, about 0.2% per tick, back and forth',fontsize=9.5,color=TEXT,loc='left')
     save(fig,'fig1_fixed_point')
 
 
@@ -76,15 +76,16 @@ def fig3_binding():
     w128={}
     for c in ('T8','Dans','CTsqS'):w128[c]=[ld(f'confirm_{c}_cur_seed{s}.json') for s in range(5,15)]+[ld(f'replicate_{c}_cur_seed{s}.json') for s in range(15,25)]
     for c in ('DansS','DansT4','CTsq1S'):w128[c]=[ld(f'control_{c}_cur_seed{s}.json') for s in range(5,25)]
-    for c in ('CTsq','CTsq0S','CTsqMS','CTsqM0S','DansF','DansT2'):w128[c]=[ld(f'control2_{c}_cur_seed{s}.json') for s in range(5,25)]  # phase 8 (second review)
+    for c in ('CTsq','CTsq0S','CTsqMS','CTsqM0S','DansF','DansT2'):w128[c]=[ld(f'control2_{c}_cur_seed{s}.json') for s in range(5,25)]  # phase 8
+    for c in ('DansK2','DansK4','CTsqMSu','CTsqFSu','CTsqMSw'):w128[c]=[ld(f'control3_{c}_cur_seed{s}.json') for s in range(5,25)]  # phase 9
     best=json.loads((M/'BEST_LR_W256.json').read_text());w256={c:[ld(f'w256test_{c}_cur_lr{best[c]:g}_seed{s}.json') for s in range(5,15)] for c in ('T8','Dans','CTsqS')}
     k=lambda rs:sum(r['id']>=90 for r in rs)
-    names={'T8':'T8','Dans':'Dans','DansT4':'Dans\nmean 4\nticks','DansT2':'Dans\n2 ticks','DansF':'Dans\n+ FiLM','DansS':'Dans\n+ sink','CTsq1S':'first-\norder\n+ sink',
-           'CTsqMS':'learned\nfeature\n+ sink','CTsqM0S':'learned,\ninstant\n+ sink','CTsq0S':'products,\ninstant\n+ sink','CTsq':'CTsq\n(no sink)','CTsqS':'CTsqS'}
+    names={'T8':'T8','Dans':'RDT','DansT4':'RDT@4','DansT2':'RDT@2','DansF':'RDT\n+FiLM','DansK2':'RDT/k2','DansK4':'RDT/k4','DansS':'RDT\n+Sink','CTsq1S':'+SQ1\n+Sink',
+           'CTsqMS':'+MQ\n+Sink','CTsqM0S':'+MQ0\n+Sink','CTsqMSu':'+MQu\n+Sink','CTsqFSu':'+FQu\n+Sink','CTsqMSw':'+MQ\n+Sink\nwarm','CTsq0S':'+SQ0\n+Sink','CTsq':'RDT\n+SQ','CTsqS':'RDT\n+SQ\n+Sink'}
     def wilson(x,n,z=1.96):
         p=x/n;c=(p+z*z/(2*n))/(1+z*z/n);h=z*((p*(1-p)/n+z*z/(4*n*n))**0.5)/(1+z*z/n);return 100*(c-h),100*(c+h)
-    fig,(ax,bx)=plt.subplots(1,2,figsize=(11.4,3.9),gridspec_kw={'width_ratios':[3.2,1]})
-    for a,data,order,color,title in ((ax,w128,('T8','Dans','DansT4','DansT2','DansF','DansS','CTsq1S','CTsqMS','CTsqM0S','CTsq0S','CTsq','CTsqS'),BLUE,'(a) Width 128, seeds 5-24'),(bx,w256,('T8','Dans','CTsqS'),ORANGE,'(b) Width 256, seeds 5-14')):
+    fig,(ax,bx)=plt.subplots(1,2,figsize=(13.0,4.1),gridspec_kw={'width_ratios':[4.4,1]})
+    for a,data,order,color,title in ((ax,w128,('T8','Dans','DansT2','DansT4','DansF','DansK2','DansK4','DansS','CTsq1S','CTsqMS','CTsqM0S','CTsqMSu','CTsqFSu','CTsqMSw','CTsq0S','CTsq','CTsqS'),BLUE,'(a) Width 128, seeds 5-24'),(bx,w256,('T8','Dans','CTsqS'),ORANGE,'(b) Width 256, seeds 5-14')):
         ys=[100*k(data[c])/len(data[c]) for c in order];ci=[wilson(k(data[c]),len(data[c])) for c in order]
         a.bar(range(len(order)),ys,width=0.62,color=color,edgecolor=SURFACE,linewidth=1.5)
         a.errorbar(range(len(order)),ys,yerr=[[y-lo for y,(lo,_) in zip(ys,ci)],[hi-y for y,(_,hi) in zip(ys,ci)]],fmt='none',ecolor=TEXT2,elinewidth=0.9,capsize=2.5)
@@ -100,8 +101,8 @@ def fig5_time_to_bind():
     M=R/'recall_memory';ld=lambda f:json.loads((M/f).read_text());runs={}
     for c in ('T8','Dans','CTsqS'):runs[c]=[ld(f'confirm_{c}_cur_seed{s}.json') for s in range(5,15)]+[ld(f'replicate_{c}_cur_seed{s}.json') for s in range(15,25)]
     for c in ('DansS','DansT4','CTsq1S'):runs[c]=[ld(f'control_{c}_cur_seed{s}.json') for s in range(5,25)]
-    style={'CTsq1S':(MUTED,'--','first-order query + sink'),'DansT4':(MUTED,':','Dans, small ticks'),'DansS':(TEXT2,'-.','Dans + sink'),
-           'T8':(AQUA,'-','8-layer Transformer'),'CTsqS':(BLUE,'-','CTsqS'),'Dans':(ORANGE,'-','Dans')}  # coloured lines drawn last, on top
+    style={'CTsq1S':(MUTED,'--','RDT+SQ1+Sink (first order)'),'DansT4':(MUTED,':','RDT@4 (mean 4 ticks)'),'DansS':(TEXT2,'-.','RDT+Sink'),
+           'T8':(AQUA,'-','T8'),'CTsqS':(BLUE,'-','RDT+SQ+Sink'),'Dans':(ORANGE,'-','RDT')}  # coloured lines drawn last, on top
     fig,ax=plt.subplots(figsize=(5.6,3.4));ends=[]
     for c,(color,ls,label) in style.items():
         t=sorted(r['updates_to_90'] for r in runs[c] if r['updates_to_90']);xs=[0];ys=[0]
@@ -117,7 +118,7 @@ def fig5_time_to_bind():
 def fig4_emergence():
     """In-context recall during continued pretraining at d704: ID accuracy at 16 ticks by update."""
     S=R/'recall_speed';fig,ax=plt.subplots(figsize=(5.2,3.3))
-    for arm,color,name in (('Dans_sampler',BLUE,'Dans (RDT)'),('CTsqS_sampler',ORANGE,'CTsqS')):
+    for arm,color,name in (('Dans_sampler',BLUE,'RDT'),('CTsqS_sampler',ORANGE,'RDT+SQ+Sink')):
         for k,style in ((1,'-'),(2,'--')):
             r=json.loads((S/f'{arm}_r{k}.json').read_text());steps=sorted(int(s) for s in r['snapshots']);y=[r['snapshots'][str(s)]['id'] for s in steps]
             ax.plot([0]+steps,[None]+y,style,color=color,label=f'{name}, replicate {k}')

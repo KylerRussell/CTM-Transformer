@@ -129,3 +129,42 @@ comparison. Not run: the 1-2B-token rerun (stated as a limitation), DeltaNet/Mam
   report plain CTsq at 1e-3; give d384's training settings; move Figure 2 to an appendix; fix figure order; fold
   §5.6 in or cut it; reword "consistent with these results" for d384; narrow the official-CTM comparison to recall
   (copy/sort/parity to an appendix, with the parallel-readout caveat); state the undertrained regime as a limitation.
+
+# Response to the third external review (2026-12-16)
+
+Authors' decisions: run every requested experiment (recall controls; T8 on repeated data; the mixed CTM loss in full;
+tuned all-mechanism arm; compute-optimal length), and recast the paper as an audit rather than an architecture proposal.
+
+## Where we disagree, with evidence
+- **Concern 4, zero-initialization saddle.** At initialization only the learned feature's inner W gets zero gradient;
+  the query projection gets first-order gradient from step 1 (0.0017 against 0.0024 for the products), so the
+  learned-feature cell starts as the fixed random feature the review asks for. The real confound was scale (feature
+  RMS 0.58 against 0.99). Phase 9 tested scale-matched (1/20), fixed (5/20) and warm-started (2/20) features: the
+  products still win (Holm <= 0.006).
+- **Concern 4, gradient pathology.** Truncating the RDT's gradients to the last 2 or 4 ticks leaves it at 3/20
+  (against 2/20; Holm p = 1.0). Its failure is not untruncated backpropagation; training at fewer ticks fixes it.
+- **Concern 3, width-scaled iso-FLOP Transformer.** Any one-pass Transformer with the RDT's training FLOPs per token
+  has about 400M parameters whatever its shape (FLOPs ~ 6 x parameters per token). The fair fixed-data control is
+  multi-epoch T8 (T8-epochs), now running; its first grid points are about 0.33 nats ahead of the RDT.
+- **Concern 5, the 0.02 margin.** It was pre-registered and cannot be changed after the fact; the paper now leads
+  with differences and intervals and reports the 0.005 margin for every comparison.
+
+## Accepted and done (2026-12-17)
+- Contradictions (CTsqS as "best", Discussion/Conclusion citing only the synchronization cost) fixed; RDT+NLM is the
+  best arm throughout.
+- Repository paths and review-round commentary removed; abstract 246 words; compositional names (Appendix I maps them).
+- Section 5.6 claims limited to what 20 seeds support (accumulation and sink "not shown to add", with intervals);
+  80-seed tests with a 15-point bound running.
+- h, u and per-layer neuron-level models defined; the pair sampling stated (704 random pairs, about 0.3%).
+- Interval conventions stated; results labelled confirmatory, partly confirmatory or exploratory.
+- State drift measured (exploratory): late updates partly reverse (cosine -0.34), net 16-tick displacement 0.29%, in
+  about 23 dimensions, and the coda reads them normally (1.23x a random direction). The earlier "directions the coda
+  ignores" was wrong and is corrected.
+- Early exit plotted against inference FLOPs (Figure 2).
+- Unverified leak channel removed; official-CTM "loses no ability" claim removed; homeostasis moved to Appendix F.
+- Limitations now cover fidelity (small NLMs, 0.3% random pairs, no CMM memory), a baseline tuned for itself, and
+  missing comparators (linear attention, state-space layers, ACT/PonderNet).
+
+## Not done
+- Linear-attention / state-space / ACT baselines; structured or larger synchronization pairings; a recipe search for
+  the mechanisms; reasoning benchmarks in language at this scale (near chance). Stated as limitations.
