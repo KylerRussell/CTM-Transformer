@@ -127,5 +127,36 @@ def fig4_emergence():
     save(fig,'fig4_recall_emergence')
 
 
+LAYER_GF,HEAD_GF,SQ_TICK_GF=0.01330,0.045,0.0059  # forward GFLOPs per token: one d704 layer; the output head; the sync query per tick (Table 1)
+
+
+def fig6_exit_flops():
+    """Held-out loss against forward GFLOPs per token (1,024 windows): recurrent models at fixed ticks 1-16 (five-seed
+    means, scripts/lm_unified_eval.py) and with real convergence exit (scripts/lm_real_exit.py, five-seed means per
+    threshold), and the one-pass Transformers (five seeds; T67 from scripts/lm_review2.py)."""
+    U=R/'lm_unified';X=R/'lm_real_exit';load=lambda f:json.loads(f.read_text())
+    runs={'Dans':['Dans_rand_lr0.002','Dans_rand_lr0.002_s2']+[f'Dans_lr0.002_s{s}' for s in (3,4,5)],
+          'CTsq':['CTsq_lr0.002','CTsq_lr0.002_s2']+[f'CTsq_lr0.002_s{s}' for s in (3,4,5)],'CTsqS':['CTsqS_lr0.002','CTsqS_lr0.002_s2']+[f'CTsqS_lr0.002_s{s}' for s in (3,4,5)]}
+    gf=lambda arm,t:HEAD_GF+LAYER_GF*(4+4*t)+(SQ_TICK_GF*t if arm!='Dans' else 0)
+    names={'Dans':'RDT','CTsq':'RDT+SQ','CTsqS':'RDT+SQ+Sink'};colors={'Dans':BLUE,'CTsq':ORANGE,'CTsqS':AQUA}
+    fig,ax=plt.subplots(figsize=(6.4,4.0));out={}
+    for arm,rs in runs.items():
+        ticks=(1,2,3,4,5,6,8,16);ys=[mean([load(U/f'{r}.json')['loss'][str(t)] for r in rs]) for t in ticks]
+        ax.plot([gf(arm,t) for t in ticks],ys,color=colors[arm],marker='o',markersize=3)
+        ex=[load(X/f'{r}.json')['exits'] for r in rs];keys=[k for k in ex[0] if k.startswith('convergence')]
+        pts=sorted((mean([gf(arm,e[k]['mean_ticks']) for e in ex]),mean([e[k]['loss'] for e in ex])) for k in keys)
+        ax.plot(*zip(*pts),color=colors[arm],linestyle='--',linewidth=1.1)
+        ax.text(gf(arm,16)+0.01,ys[-1]+{'Dans':-0.012,'CTsq':0.0,'CTsqS':0.012}[arm],names[arm],color=colors[arm],fontsize=8,va='center')
+        out[arm]={'fixed':dict(zip(ticks,ys)),'exit':pts}
+    tf={'T8':(8,[f'T8_lr0.002' ]+['T8_lr0.002_s2']+[f'T8_lr0.002_s{s}' for s in (3,4,5)]),'T20':(20,['T20_lr0.002','T20_lr0.002_s2']+[f'T20_lr0.002_s{s}' for s in (3,4,5)])}
+    for n,(L,rs) in tf.items():
+        y=mean([load(U/f'{r}.json')['loss']['1'] for r in rs]);x=HEAD_GF+LAYER_GF*L;ax.plot([x],[y],'s',color=TEXT2,markersize=5);ax.text(x+0.01,y,n,fontsize=8,color=TEXT2,va='center');out[n]=(x,y)
+    import scripts.lm_review2 as R2
+    y=mean([R2.loss(R2.directory('T67',1.4e-3,s)) for s in (1234,2,3,4,5)]);x=HEAD_GF+LAYER_GF*67;ax.plot([x],[y],'s',color=TEXT2,markersize=5);ax.text(x-0.01,y+0.008,'T67',fontsize=8,color=TEXT2,ha='right');out['T67']=(x,y)
+    ax.set_xlabel('Forward GFLOPs per token (inference)');ax.set_ylabel('Held-out loss (nats)');ax.set_ylim(3.55,3.95);ax.set_xlim(0.1,1.0)
+    ax.set_title('Solid: fixed ticks 1-16. Dashed: real convergence exit. Squares: one-pass Transformers',fontsize=8.5,color=TEXT2,loc='left')
+    save(fig,'fig6_exit_flops');return out
+
+
 if __name__=='__main__':
-    fig1_fixed_point();fits=fig2_serial_parity();c=fig3_binding();fig4_emergence();fig5_time_to_bind();print('fits',fits,c)
+    fig1_fixed_point();fits=fig2_serial_parity();c=fig3_binding();fig4_emergence();fig5_time_to_bind();e=fig6_exit_flops();print('fits',fits,c)
